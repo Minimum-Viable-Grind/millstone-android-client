@@ -15,8 +15,10 @@ import com.minimumviablegrind.millstone.domain.ScriptStorageRepository
 import com.minimumviablegrind.millstone.domain.SettingsRepository
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal data class ImportOutcome(
@@ -79,10 +81,12 @@ internal class ImportCoordinator(
             if (prepared == null) throw StorageProblem("storage_timeout", "The selected folder did not respond in time")
             settings.updateSettings { it.copy(storageTreeUri = uri) }
         } catch (failure: Exception) {
-            if (previous != uri && failure !is CancellationException) release(uri)
+            withContext(NonCancellable) {
+                if (previous != uri && settings.settings().preferences.storageTreeUri != uri) release(uri)
+            }
             throw failure
         }
-        if (previous != null && previous != uri) release(previous)
+        if (previous != null && previous != uri) withContext(NonCancellable) { release(previous) }
         if (!wasAccessible) runImport(UUID.randomUUID(), ImportTrigger.Startup, uri)
         Unit
     }
@@ -104,7 +108,9 @@ internal class ImportCoordinator(
 
     private suspend fun release(uri: String) {
         try {
-            storage.release(uri)
+            if (withTimeoutOrNull(ACCESS_TIMEOUT_MILLIS) { storage.release(uri); true } != true) {
+                reportError("Timed out releasing an unused folder grant")
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -120,13 +126,25 @@ internal class ImportCoordinator(
         initialized = true
     }
 
-    private suspend fun runImport(id: UUID, trigger: ImportTrigger, uri: String?): ImportOutcome {
+    private suspend fun runImport(id: UUID, trigger: ImportTrigger, uri: String?): ImportOutcome = try {
         val started = clock.read()
-        val run = ImportRun(id, trigger, started.instant)
+        val run = ImportRun(id, trigger, started.instant, sourceTreeUri = uri)
         imports.beginImport(run, event(run, started))
+        finishImport(run)
+    } catch (cancelled: CancellationException) {
+        withContext(NonCancellable) {
+            val run = imports.importRun(id)
+            if (run?.status == ImportStatus.Running) {
+                fail(run, listOf(error("interrupted", "Import was interrupted before it completed")))
+            }
+        }
+        throw cancelled
+    }
 
+    private suspend fun finishImport(run: ImportRun): ImportOutcome {
         val read = try {
-            if (uri == null) throw StorageProblem("root_required", "Choose the Millstone folder in Settings first")
+            val uri = run.sourceTreeUri
+                ?: throw StorageProblem("root_required", "Choose the Millstone folder first")
             withTimeoutOrNull(IMPORT_READ_TIMEOUT_MILLIS) { reader.read(uri) }
                 ?: throw StorageProblem("import_timeout", "Inbox reading exceeded the import time limit")
         } catch (problem: StorageProblem) {
@@ -164,7 +182,7 @@ internal class ImportCoordinator(
             return fail(run, read.diagnostics + error("commit_failed", "Could not commit the snapshot. Previous definitions were kept"))
         }
         onCommitted()
-        return ImportOutcome(id, result.status, errors)
+        return ImportOutcome(run.id, result.status, errors)
     }
 
     private suspend fun fail(run: ImportRun, diagnostics: List<ImportDiagnostic>): ImportOutcome {

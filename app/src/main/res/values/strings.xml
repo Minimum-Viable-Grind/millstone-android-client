@@ -46,6 +46,8 @@
     <string name="task_history_events">Events</string>
     <string name="task_history_empty_sessions">No finished sessions.</string>
     <string name="task_history_empty_events">No events recorded.</string>
+    <string name="task_history_filter">Event category: %1$s</string>
+    <string name="task_history_all">All events</string>
     <string name="task_history_older">Show older history</string>
     <string name="task_loading">Loading tasks…</string>
     <string name="task_load_failed">Task data is unavailable.</string>
@@ -67,6 +69,7 @@
     <string name="task_elapsed">Elapsed %1$s</string>
     <string name="export_title">Outbox export</string>
     <string name="automation_tab">Automation</string>
+    <string name="settings_script">Script settings</string>
     <string name="device_settings">Device automation</string>
     <string name="device_wallpaper_allowed">Home wallpaper changes are allowed.</string>
     <string name="device_wallpaper_unsupported">Home wallpaper changes are unavailable on this device.</string>

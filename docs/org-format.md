@@ -47,7 +47,7 @@ A schedule, a script declaration, or a TODO/DONE heading with `MILLSTONE_` metad
 | `MILLSTONE_DND_OVERRIDE` | Boolean. Default `false`. |
 | `MILLSTONE_ENABLED` | Boolean. Default `true`. |
 
-Only case-insensitive `true` and `false` are booleans. Elapsed durations are positive integers with units `s`, `m` or `h`, up to 365 days in total per value. Script references are single names. Sound paths can use slash-separated nonempty components. Asset references reject absolute paths, dot components, backslashes, colons and control characters. Checking asset existence and applying sound fallback are import-stage work.
+Only case-insensitive `true` and `false` are booleans. Elapsed durations are positive integers with units `s`, `m` or `h`, up to 365 days in total per value. Script references are single names. Sound paths can use slash-separated nonempty components. Asset references reject absolute paths, dot components, backslashes, colons and control characters. Import checks the referenced assets and warns when a missing sound falls back to the default.
 
 Unknown properties remain in the raw map and have no action semantics. `MILLSTONEv_SOUND` remains an unknown key. Reminder eligibility requires a valid schedule and explicit reminder opt-in. Script eligibility is independent and supports an unscheduled entry when `SCHEDULED:` is absent. DONE and disabled entries remain available for inspection with neither action eligible.
 

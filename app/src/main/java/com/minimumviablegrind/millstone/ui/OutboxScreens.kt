@@ -31,7 +31,7 @@ internal fun ExportSettings(viewModel: SyncViewModel) {
         if (failed) Text(stringResource(R.string.export_settings_failed), color = MaterialTheme.colorScheme.error)
         preferences?.let { export ->
             for (category in EventCategory.entries) {
-                val label = stringResource(category.exportLabel)
+                val label = stringResource(category.label)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, Modifier.weight(1f))
                     Switch(
@@ -67,7 +67,7 @@ internal fun OutboxSummary(viewModel: SyncViewModel) {
     }
 }
 
-private val EventCategory.exportLabel get() = when (this) {
+internal val EventCategory.label get() = when (this) {
     EventCategory.Task -> R.string.export_task
     EventCategory.Reminder -> R.string.export_reminder
     EventCategory.Script -> R.string.export_script

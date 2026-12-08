@@ -2,12 +2,15 @@
 
 ## First run
 
-Install the debug APK and open Millstone on the authorized Android device. Put the shared root in a local folder such as `/sdcard/Millstone`. In Millstone, open **Settings**, choose **Choose folder**, browse to that folder in the system picker, and confirm read/write access. Choose the Millstone folder itself. Android restricts selection of certain storage roots. [Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files#grant-access-directory)
+Install the debug APK and open Millstone on the authorized Android device. Use a dedicated local folder such as `/sdcard/Millstone`. In **Synchronization** or **Settings**, choose **Choose folder**, browse to the Millstone folder in the system picker, and confirm read/write access. Android restricts selection of certain storage roots. [Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files#grant-access-directory)
 
 ```sh
 adb shell mkdir -p /sdcard/Millstone/inbox
-adb push examples/inbox/tasks.org /sdcard/Millstone/inbox/tasks.org
+adb push examples/inbox/tasks.org examples/inbox/automation.org \
+  examples/inbox/automation-counter.lua /sdcard/Millstone/inbox/
 ```
+
+The sample dates are fixed. Edit the copies before import if you want a reminder at a specific local time. The Lua sample creates a local reminder five minutes after its first successful task run.
 
 The picker URI is saved in Room and the read/write grant is persisted by Android. Millstone creates missing `inbox/`, `outbox/`, `sounds/` and `wallpapers/` directories. Settings shows unavailable grants and lets the user choose a root again. Choosing a new root or restoring a revoked grant starts an import. A fresh launcher process imports the saved root once. An explicit debug request that starts the process serves as that process's import.
 
@@ -34,7 +37,7 @@ The result has `import_id`, `status` (`completed`, `partial` or `failed`), `erro
 
 On the tested Pixel 8 with an existing folder grant, the explicit request also completed after `adb shell am force-stop com.minimumviablegrind.millstone`. If a request times out, open the app, check Synchronization, and send a new request ID as needed.
 
-The receiver releases its broadcast token after eight seconds at most. The process-scoped import has a 20-second staging limit with interruptible storage I/O. Android can terminate the process after the broadcast. The next initialization marks a leftover running row as failed with `interrupted`. Providers can block or return incomplete listings. A successful import requires a complete listing and a committed transaction.
+The receiver releases its broadcast token after eight seconds at most. The process-scoped import has a 20-second staging limit with interruptible storage I/O. A cancelled in-process import records `interrupted` if it was still running. After process termination the next initialization settles leftover running rows. Providers can block or return incomplete listings. A successful import requires a complete listing and a committed transaction. A new folder can supply Lua actions once a snapshot from that folder commits.
 
 ## Snapshot behavior
 

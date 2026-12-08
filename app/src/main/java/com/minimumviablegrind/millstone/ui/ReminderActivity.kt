@@ -107,7 +107,7 @@ class ReminderActivity : ComponentActivity() {
     }
 
     private fun refreshKeyguard() {
-        locked = getSystemService(KeyguardManager::class.java)?.isDeviceLocked != false
+        locked = shouldRedactReminder()
     }
 
     private fun openActiveTask() {
@@ -141,4 +141,9 @@ class ReminderActivity : ComponentActivity() {
                         .appendPath(if (fullScreen) "full" else "normal").build(),
                 )
     }
+}
+
+internal fun Context.shouldRedactReminder(): Boolean {
+    val keyguard = getSystemService(KeyguardManager::class.java) ?: return true
+    return keyguard.isKeyguardLocked || keyguard.isDeviceLocked
 }

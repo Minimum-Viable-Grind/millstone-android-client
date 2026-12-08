@@ -1,6 +1,6 @@
 # Millstone task tracking
 
-**Agenda** shows imported schedules, hierarchy, details and local status. For repeating tasks it shows the current local occurrence, which may be later than the date in the source file. **Active task** shows the running session and any paused sessions. **Dashboard** shows the running session and upcoming reminders. **History** shows finished sessions and ledger events, with older records available in batches.
+**Agenda** shows imported schedules, hierarchy, details and local status. For repeating tasks it shows the current local occurrence, which may be later than the date in the source file. **Active task** shows the running session and any paused sessions. **Dashboard** shows the running session and upcoming reminders. **History** shows finished sessions and ledger events, with older records available in batches. Use **Event category** to filter the event list. Task titles and script filenames appear where the ledger captured them.
 
 ## Actions
 

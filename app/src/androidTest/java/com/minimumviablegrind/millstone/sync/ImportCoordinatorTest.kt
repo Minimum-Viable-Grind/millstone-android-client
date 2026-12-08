@@ -32,6 +32,8 @@ import java.time.ZoneOffset
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -196,6 +198,38 @@ class ImportCoordinatorTest {
     }
 
     @Test
+    fun cancelledImportSettlesTheRunAndPreservesTheSnapshot() = runBlocking {
+        fixture.org = definition()
+        coordinator.selectRoot(TREE)
+        val original = store.committedSnapshot()
+        val reached = CompletableDeferred<Unit>()
+        fixture.beforeRead = { reached.complete(Unit); awaitCancellation() }
+        val id = UUID.randomUUID()
+        val active = async { coordinator.requestAdb(id) }
+        reached.await()
+        active.cancelAndJoin()
+        assertEquals(ImportStatus.Failed, store.importRun(id)?.status)
+        assertEquals("interrupted", store.diagnostics(id).single().code)
+        assertEquals(original, store.committedSnapshot())
+        assertTrue(store.runningImports().isEmpty())
+
+        fixture.beforeRead = {}
+        assertEquals(ImportStatus.Completed, coordinator.requestAdb(UUID.randomUUID()).status)
+    }
+
+    @Test
+    fun cancelledFolderPreparationReleasesUnusedGrant() = runBlocking {
+        val reached = CompletableDeferred<Unit>()
+        fixture.beforeRoot = { reached.complete(Unit); awaitCancellation() }
+        val selection = async { coordinator.selectRoot(TREE) }
+        reached.await()
+        selection.cancelAndJoin()
+        assertNull(store.settings().preferences.storageTreeUri)
+        fixture.beforeRoot = {}
+        assertEquals("grant_required", coordinator.rootProblem(TREE)?.code)
+    }
+
+    @Test
     fun aRevokedGrantPreservesStateAndRestoringItImportsValidEntriesWithDiagnostics() = runBlocking {
         fixture.org = definition()
         coordinator.selectRoot(TREE)
@@ -243,11 +277,13 @@ class ImportCoordinatorTest {
         var script: String? = "return {}"
         var failRead = false
         var beforeRead: suspend () -> Unit = {}
+        var beforeRoot: suspend () -> Unit = {}
 
         override suspend fun retain(treeUri: String) { granted = true }
         override suspend fun release(treeUri: String) { granted = false }
         override suspend fun root(treeUri: String): SharedDocument {
             if (!granted) throw StorageProblem("grant_required", "Fixture has no grant")
+            beforeRoot()
             return SharedDocument(TREE, "Millstone", true)
         }
 

@@ -27,6 +27,8 @@ import com.minimumviablegrind.millstone.sync.SharedTree
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -43,6 +45,33 @@ class AutomationEngineTest {
 
     @After
     fun close() = runBlocking { fixture.close() }
+
+    @Test
+    fun delayedImportEventCannotRunOldTasksUsingNewFolder() = runBlocking {
+        fixture.org = entry(UUID.randomUUID(), "Old folder task", "count.lua")
+        fixture.scripts["count.lua"] = """
+            return {run=function(context) assert(millstone.storage.set("last_title", context.title)) end}
+        """.trimIndent()
+        fixture.start(deliverEvents = false)
+
+        fixture.org = entry(UUID.randomUUID(), "New folder task", "count.lua")
+        val reading = CompletableDeferred<Unit>()
+        val continueReading = CompletableDeferred<Unit>()
+        fixture.beforeRead = { reading.complete(Unit); continueReading.await() }
+        val selecting = async { fixture.selectRoot("content://other") }
+        reading.await()
+        try {
+            fixture.pump()
+            assertTrue(fixture.store.invocations("count.lua").isEmpty())
+        } finally {
+            continueReading.complete(Unit)
+        }
+        selecting.await()
+        fixture.pump()
+        assertEquals("\"New folder task\"", fixture.value("count.lua", "last_title"))
+        assertEquals(listOf(InvocationKind.Unscheduled, InvocationKind.Registration),
+            fixture.store.invocations("count.lua").map { it.kind }.sorted())
+    }
 
     @Test
     fun importAndRestartRebuildCallbacksWithoutRepeatingUnchangedRuns() = runBlocking {
@@ -273,11 +302,13 @@ class AutomationEngineTest {
 
         private fun coordinator() = ImportCoordinator(this, store, store, store, clock)
 
-        suspend fun start() {
+        suspend fun start(deliverEvents: Boolean = true) {
             appendStartup()
-            coordinator.selectRoot("content://fixture")
-            pump()
+            selectRoot("content://fixture")
+            if (deliverEvents) pump()
         }
+
+        suspend fun selectRoot(uri: String) = coordinator.selectRoot(uri)
 
         suspend fun restart() {
             engine.shutdown()
@@ -333,8 +364,12 @@ class AutomationEngineTest {
         override suspend fun createDirectory(parent: SharedDocument, name: String) =
             error("Fixture directories already exist")
 
-        override suspend fun read(document: SharedDocument, maxBytes: Int): ByteArray =
-            (if (document.name == "tasks.org") org else scripts.getValue(document.name)).encodeToByteArray()
+        var beforeRead: suspend () -> Unit = {}
+
+        override suspend fun read(document: SharedDocument, maxBytes: Int): ByteArray {
+            beforeRead()
+            return (if (document.name == "tasks.org") org else scripts.getValue(document.name)).encodeToByteArray()
                 .also { check(it.size <= maxBytes) }
+        }
     }
 }

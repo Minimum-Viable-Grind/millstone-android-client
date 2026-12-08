@@ -3,6 +3,8 @@ package com.minimumviablegrind.millstone.data
 import androidx.room.withTransaction
 import com.minimumviablegrind.millstone.domain.AlarmKind
 import com.minimumviablegrind.millstone.domain.AppSettings
+import com.minimumviablegrind.millstone.domain.CommittedSnapshot
+import com.minimumviablegrind.millstone.domain.EventCategory
 import com.minimumviablegrind.millstone.domain.EventRepository
 import com.minimumviablegrind.millstone.domain.EventType
 import com.minimumviablegrind.millstone.domain.ExportCheckpoint
@@ -85,12 +87,14 @@ internal class RoomPersistence(
         }
     }
 
-    fun observeTaskHistory(limit: Int) = database.invalidationTracker.createFlow(
+    fun observeTaskHistory(limit: Int, category: EventCategory? = null) = database.invalidationTracker.createFlow(
         "task_sessions", "session_intervals", "occurrences", "event_ledger",
     ).map {
         database.withTransaction {
             val sessions = runtime.recentFinishedSessions(limit + 1)
-            val events = ledger.recentEvents(limit + 1)
+            val events = if (category == null) ledger.recentEvents(limit + 1) else {
+                ledger.recentEventsOfTypes(EventType.entries.filter { it.category == category }, limit + 1)
+            }
             TaskHistory(
                 sessions.take(limit).map { sessionDetails(it.value) },
                 events.take(limit).map(EventRow::toDomain),
@@ -110,7 +114,9 @@ internal class RoomPersistence(
     )
 
     override suspend fun latestImport() = imports.latestRun()?.value
-    override suspend fun latestSuccessfulImport() = imports.latestSuccessfulRun()?.value
+    override suspend fun committedSnapshot() = database.withTransaction {
+        CommittedSnapshot(imports.latestSuccessfulRun()?.value, readSnapshot())
+    }
     override fun observeLatestImport() = imports.observeLatestRun().map { it?.value }
     override suspend fun runningImports() = imports.runningRuns().map(ImportRunRow::value)
     override suspend fun importRun(id: UUID) = imports.run(id)?.value
@@ -164,7 +170,8 @@ internal class RoomPersistence(
     private suspend fun requireRunningImport(run: ImportRun) {
         val existing = imports.run(run.id)?.value
         check(existing?.status == ImportStatus.Running && existing.trigger == run.trigger &&
-            existing.startedAt.toEpochMilli() == run.startedAt.toEpochMilli()) {
+            existing.startedAt.toEpochMilli() == run.startedAt.toEpochMilli() &&
+            existing.sourceTreeUri == run.sourceTreeUri) {
             "Import must be running with matching identity before it can finish"
         }
     }

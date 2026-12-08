@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.minimumviablegrind.millstone.domain.AlarmKind
 import com.minimumviablegrind.millstone.domain.DesiredAlarm
 import com.minimumviablegrind.millstone.domain.DiagnosticSeverity
+import com.minimumviablegrind.millstone.domain.EventCategory
 import com.minimumviablegrind.millstone.domain.EventCorrelation
 import com.minimumviablegrind.millstone.domain.EventPayload
 import com.minimumviablegrind.millstone.domain.EventType
@@ -293,8 +294,14 @@ class RoomPersistenceTest {
         val filename = "stage02-schema-${UUID.randomUUID()}.db"
         val oldId = UUID.randomUUID()
         val pendingId = UUID.randomUUID()
+        val importId = UUID.randomUUID()
         try {
             schemaHelper.createDatabase(filename, 1).use { exported ->
+                exported.execSQL(
+                    "INSERT INTO import_runs (id, trigger, startedAt, status, finishedAt, " +
+                        "sourceCount, entryCount, scriptCount, errorCount) VALUES (?, 'Startup', ?, 'Completed', ?, 0, 0, 0, 0)",
+                    arrayOf<Any>(importId.toString(), now.toEpochMilli(), now.toEpochMilli()),
+                )
                 exported.execSQL(
                     "INSERT INTO script_storage (filename, `key`, valueJson) VALUES (?, ?, ?)",
                     arrayOf("morning.lua", "counter", "7"),
@@ -316,6 +323,9 @@ class RoomPersistenceTest {
             }
             withFile(filename) { file ->
                 val upgraded = RoomPersistence(file)
+                val legacyRun = requireNotNull(upgraded.committedSnapshot().run)
+                assertEquals(importId, legacyRun.id)
+                assertNull(legacyRun.sourceTreeUri)
                 assertEquals("7", upgraded.scriptValue("morning.lua", "counter"))
                 assertEquals(listOf(oldId, pendingId), upgraded.eventsAfter(0, 10).map { it.event.id })
                 assertEquals(deviceId, upgraded.eventsAfter(0, 10).last().deviceId)
@@ -335,6 +345,10 @@ class RoomPersistenceTest {
         store.updateSettings { it.copy(export = it.export.copy(task = true)) }
         val enabledTask = store.append(event(EventType.TaskPaused))
         assertEquals(listOf(disabled, enabledApp, enabledTask), store.eventsAfter(0, 10))
+        val history = store.observeTaskHistory(1, EventCategory.Task).first()
+        assertEquals(listOf(enabledTask), history.events)
+        assertTrue(history.hasMore)
+        assertEquals(listOf(enabledApp), store.observeTaskHistory(1, EventCategory.App).first().events)
         assertEquals(listOf(enabledApp, enabledTask), store.exportBatch(day, 0, 10))
         assertEquals(listOf(day), store.pendingExportDates())
         store.saveExportCheckpoint(ExportCheckpoint(day, enabledTask.sequence, now))
@@ -359,7 +373,9 @@ class RoomPersistenceTest {
         block: suspend (MillstoneDatabase) -> Result,
     ): Result {
         val file = Room.databaseBuilder(context, MillstoneDatabase::class.java, filename)
-            .addMigrations(MillstoneDatabase.MIGRATION_1_2, MillstoneDatabase.MIGRATION_2_3).build()
+            .addMigrations(
+                MillstoneDatabase.MIGRATION_1_2, MillstoneDatabase.MIGRATION_2_3, MillstoneDatabase.MIGRATION_3_4,
+            ).build()
         return try {
             block(file)
         } finally {

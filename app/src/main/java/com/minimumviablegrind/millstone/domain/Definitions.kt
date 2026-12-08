@@ -104,6 +104,7 @@ internal data class ImportRun(
     val entryCount: Int = 0,
     val scriptCount: Int = 0,
     val errorCount: Int = 0,
+    val sourceTreeUri: String? = null,
 ) {
     init {
         require((status == ImportStatus.Running) == (finishedAt == null))

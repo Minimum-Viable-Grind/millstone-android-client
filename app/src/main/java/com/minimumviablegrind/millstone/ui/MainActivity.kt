@@ -1,7 +1,6 @@
 package com.minimumviablegrind.millstone.ui
 
 import android.app.Activity
-import android.app.KeyguardManager
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -165,7 +164,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshKeyguard() {
-        locked = getSystemService(KeyguardManager::class.java)?.isDeviceLocked != false
+        locked = shouldRedactReminder()
     }
 
     private fun route(intent: Intent) {
@@ -267,11 +266,12 @@ private fun LauncherScreen(
                             RootSummary(root)
                         }
                         item {
-                            Button(onClick = onChooseRoot, enabled = !isSelecting) {
-                                Text(stringResource(R.string.storage_choose))
+                            FolderSelection(isSelecting, selectionIssue, onChooseRoot)
+                        }
+                        item {
+                            Button(onClick = { onPage(LauncherPage.Automation) }) {
+                                Text(stringResource(R.string.settings_script))
                             }
-                            if (isSelecting) Text(stringResource(R.string.storage_saving))
-                            if (selectionIssue != null) Text(selectionIssue, color = MaterialTheme.colorScheme.error)
                         }
                         item { ExportSettings(syncViewModel) }
                         item { deviceSettings() }
@@ -281,7 +281,7 @@ private fun LauncherScreen(
                 LauncherPage.Dashboard -> ReminderDashboard(
                     reminders, tasks?.live?.firstOrNull { it.session.status == SessionStatus.Running }, now,
                 )
-                LauncherPage.Sync -> SyncScreen(root, sync, status, syncViewModel)
+                LauncherPage.Sync -> SyncScreen(root, sync, status, syncViewModel, isSelecting, selectionIssue, onChooseRoot)
                 LauncherPage.History -> TaskHistoryScreen(taskViewModel)
                 LauncherPage.Automation -> automation()
                 LauncherPage.Agenda, LauncherPage.Active -> when {
@@ -308,11 +308,29 @@ private fun RootSummary(root: RootStatus) {
 }
 
 @Composable
-private fun SyncScreen(root: RootStatus, sync: SyncStatus, nativeStatus: Int, viewModel: SyncViewModel) {
+private fun FolderSelection(selecting: Boolean, issue: String?, onChooseRoot: () -> Unit) {
+    Button(onClick = onChooseRoot, enabled = !selecting) { Text(stringResource(R.string.storage_choose)) }
+    if (selecting) Text(stringResource(R.string.storage_saving))
+    if (issue != null) Text(issue, color = MaterialTheme.colorScheme.error)
+}
+
+@Composable
+private fun SyncScreen(
+    root: RootStatus,
+    sync: SyncStatus,
+    nativeStatus: Int,
+    viewModel: SyncViewModel,
+    selecting: Boolean,
+    selectionIssue: String?,
+    onChooseRoot: () -> Unit,
+) {
     LazyColumn(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             RootSummary(root)
             Text(stringResource(nativeStatus), style = MaterialTheme.typography.bodySmall)
+        }
+        if (!root.loading && (root.uri == null || root.issue != null || selecting || selectionIssue != null)) {
+            item { FolderSelection(selecting, selectionIssue, onChooseRoot) }
         }
         item { OutboxSummary(viewModel) }
         item {

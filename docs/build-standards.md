@@ -17,7 +17,7 @@
 
 Check in the upstream wrapper scripts and JAR with a distribution SHA-256 in the wrapper properties. The wrapper JAR for this pin has SHA-256 `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Verify both checksums when changing versions. [Gradle release checksums](https://gradle.org/release-checksums/)
 
-Keep dependencies pinned in Gradle Kotlin DSL. Apply the Compose compiler plugin at the same version as the built-in Kotlin compiler. Keep the SDK, JDK and host CMake paths local to the build environment. Use the default debug signing key for sideloading. The release variant is non-debuggable, unsigned and unminified in Stage 01. Keep signing material out of the repository.
+Keep dependencies pinned in Gradle Kotlin DSL. Apply the Compose compiler plugin at the same version as the built-in Kotlin compiler. Keep the SDK, JDK and host CMake paths local to the build environment. Use the default debug signing key for sideloading. The release candidate variant is non-debuggable, unsigned and unminified. Keep signing material out of the repository.
 
 Espresso Core 3.7.0 explicitly overrides the older version pulled in by Compose UI Test. This removes the reflective input manager lookup that fails on Android 17. [AndroidX Test release notes](https://developer.android.com/jetpack/androidx/releases/test)
 

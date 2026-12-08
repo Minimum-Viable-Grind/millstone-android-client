@@ -90,15 +90,15 @@ internal class AutomationEngine(
                 publish()
             }
             EventType.SyncCompleted -> {
-                if (imports.latestSuccessfulImport()?.id != record.event.correlation.importId) {
+                val config = configuration()
+                if (config.importId != record.event.correlation.importId) {
                     report("Skipped callbacks for a superseded import")
                     return@withLock
                 }
-                val config = configuration()
-                readyRoot = config.settings.storageTreeUri
+                readyRoot = config.snapshotRoot
                 initialized.value = readyRoot != null
                 reconcileStates(config)
-                if (config.settings.canRunAutomation) {
+                if (readyRoot != null && config.settings.canRunAutomation) {
                     dispatchStartup()
                     dispatch(record)
                     runPending(config)
@@ -158,7 +158,8 @@ internal class AutomationEngine(
             // Read again inside the transaction so a concurrent import cannot restore stale alarms.
             val current = configuration()
             ImportReconciler().plan(
-                this, current.snapshot, current.snapshot, clock.read(), current.settings.canRunAutomation,
+                this, current.snapshot, current.snapshot, clock.read(),
+                current.snapshotRoot != null && current.settings.canRunAutomation,
                 storage::isScriptEnabled,
             )
         }
@@ -183,13 +184,14 @@ internal class AutomationEngine(
 
     private suspend fun configuration(): Configuration {
         val preferences = settings.settings().preferences
-        val snapshot = imports.snapshot()
-        val root = preferences.storageTreeUri
+        val committed = imports.committedSnapshot()
+        val snapshot = committed.definitions
+        val root = committed.run?.sourceTreeUri?.takeIf { it == preferences.storageTreeUri }
         val referenced = snapshot.entries.filter { it.requestsScript }.mapNotNull { it.scriptFilename }.toSet()
         val identities = if (root == null || !preferences.canRunAutomation) emptyMap() else snapshot.scripts
             .filter { it.filename in referenced && storage.isScriptEnabled(it.filename) }
             .mapNotNull { it.identity(root) }.associateBy { it.filename }
-        return Configuration(preferences, snapshot, identities)
+        return Configuration(preferences, snapshot, identities, committed.run?.id, root)
     }
 
     private suspend fun isCurrent(identity: ScriptIdentity): Boolean {
@@ -197,7 +199,9 @@ internal class AutomationEngine(
         if (!preferences.canRunAutomation || preferences.storageTreeUri != identity.root ||
             !storage.isScriptEnabled(identity.filename)
         ) return false
-        val snapshot = imports.snapshot()
+        val committed = imports.committedSnapshot()
+        if (committed.run?.sourceTreeUri != identity.root) return false
+        val snapshot = committed.definitions
         return snapshot.scripts.any { it.filename == identity.filename && it.fingerprint == identity.fingerprint } &&
             snapshot.entries.any { it.requestsScript && it.scriptFilename == identity.filename }
     }
@@ -507,6 +511,8 @@ internal class AutomationEngine(
         val settings: SettingsPreferences,
         val snapshot: ImportedSnapshot,
         val identities: Map<String, ScriptIdentity>,
+        val importId: UUID?,
+        val snapshotRoot: String?,
     )
 
     private data class Loaded(

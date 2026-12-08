@@ -13,7 +13,7 @@ internal interface SettingsRepository {
 internal interface ImportRepository {
     suspend fun snapshot(): ImportedSnapshot
     suspend fun latestImport(): ImportRun?
-    suspend fun latestSuccessfulImport(): ImportRun?
+    suspend fun committedSnapshot(): CommittedSnapshot
     fun observeLatestImport(): Flow<ImportRun?>
     suspend fun runningImports(): List<ImportRun>
     suspend fun importRun(id: UUID): ImportRun?
@@ -29,6 +29,8 @@ internal interface ImportRepository {
 
     suspend fun failImport(run: ImportRun, diagnostics: List<ImportDiagnostic>, event: NewEvent): RecordedEvent
 }
+
+internal data class CommittedSnapshot(val run: ImportRun?, val definitions: ImportedSnapshot)
 
 internal interface RuntimeReader {
     suspend fun occurrence(id: UUID): Occurrence?

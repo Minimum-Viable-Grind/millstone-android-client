@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.minimumviablegrind.millstone.data.RoomPersistence
+import com.minimumviablegrind.millstone.domain.EventCategory
 import com.minimumviablegrind.millstone.domain.MillstoneClock
 import com.minimumviablegrind.millstone.reminder.ReminderEngine
 import com.minimumviablegrind.millstone.task.TaskAction
@@ -35,7 +36,7 @@ internal class TaskViewModel(
     private val mutableFailed = MutableStateFlow(false)
     val failed = mutableFailed.asStateFlow()
 
-    fun history(limit: Int) = persistence.observeTaskHistory(limit).map { Result.success(it) }
+    fun history(limit: Int, category: EventCategory?) = persistence.observeTaskHistory(limit, category).map { Result.success(it) }
         .catch { emit(Result.failure(it)) }
 
     suspend fun readClock() = clock.read()

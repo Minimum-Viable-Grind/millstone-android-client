@@ -29,7 +29,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ScriptPreferenceRow::class,
         ScriptValueRow::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(PersistenceConverters::class)
@@ -63,9 +63,15 @@ internal abstract class MillstoneDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE import_runs ADD COLUMN sourceTreeUri TEXT")
+            }
+        }
+
         fun open(context: Context): MillstoneDatabase =
             Room.databaseBuilder(context.applicationContext, MillstoneDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.minimumviablegrind.millstone.R
 import com.minimumviablegrind.millstone.domain.ClockReading
+import com.minimumviablegrind.millstone.domain.EventCategory
 import com.minimumviablegrind.millstone.domain.ImportedEntry
 import com.minimumviablegrind.millstone.domain.OccurrenceStatus
 import com.minimumviablegrind.millstone.domain.SessionStatus
@@ -37,6 +40,7 @@ import com.minimumviablegrind.millstone.task.TrackedTime
 import com.minimumviablegrind.millstone.task.trackedTime
 import java.time.Duration
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonPrimitive
 
 @Composable
 internal fun rememberSessionClock(viewModel: TaskViewModel, resumed: Boolean, running: SessionDetails?): ClockReading? {
@@ -107,7 +111,8 @@ internal fun ActiveTasks(board: TaskBoard, now: ClockReading?, busy: Boolean, on
 @Composable
 internal fun TaskHistoryScreen(viewModel: TaskViewModel) {
     var limit by rememberSaveable { mutableIntStateOf(30) }
-    val result by remember(limit) { viewModel.history(limit) }.collectAsStateWithLifecycle(initialValue = null)
+    var category by rememberSaveable { mutableStateOf<EventCategory?>(null) }
+    val result by remember(limit, category) { viewModel.history(limit, category) }.collectAsStateWithLifecycle(initialValue = null)
     val history = result?.getOrNull()
     if (history == null) {
         Text(stringResource(if (result == null) R.string.task_loading else R.string.task_load_failed))
@@ -120,14 +125,43 @@ internal fun TaskHistoryScreen(viewModel: TaskViewModel) {
             SessionSummary(it, null)
             Text(localDateTime(it.session.startedAt), style = MaterialTheme.typography.bodySmall)
         }
-        item { Text(stringResource(R.string.task_history_events), style = MaterialTheme.typography.titleLarge) }
+        item {
+            Text(stringResource(R.string.task_history_events), style = MaterialTheme.typography.titleLarge)
+            EventCategoryFilter(category) {
+                category = it
+                limit = 30
+            }
+        }
         if (history.events.isEmpty()) item { Text(stringResource(R.string.task_history_empty_events)) }
         items(history.events, key = { it.sequence }) {
             Text(it.event.type.wireName, style = MaterialTheme.typography.titleSmall)
+            val subject = (it.event.data["title"] as? JsonPrimitive)?.content ?: it.event.correlation.scriptFilename
+            if (subject != null) Text(subject)
             Text(localDateTime(it.event.timestamp), style = MaterialTheme.typography.bodySmall)
         }
         if (history.hasMore) item {
             OutlinedButton(onClick = { limit += 30 }) { Text(stringResource(R.string.task_history_older)) }
+        }
+    }
+}
+
+@Composable
+private fun EventCategoryFilter(category: EventCategory?, onSelect: (EventCategory?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text(stringResource(R.string.task_history_filter, stringResource(category?.label ?: R.string.task_history_all)))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (option in listOf(null) + EventCategory.entries) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(option?.label ?: R.string.task_history_all)) },
+                    onClick = {
+                        expanded = false
+                        onSelect(option)
+                    },
+                )
+            }
         }
     }
 }

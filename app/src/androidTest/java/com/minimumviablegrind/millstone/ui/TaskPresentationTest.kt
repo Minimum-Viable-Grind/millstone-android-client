@@ -69,7 +69,12 @@ class TaskPresentationTest {
             await(R.string.task_completed, enabled = false)
             click(R.string.task_history_tab)
             await(R.string.task_history_sessions, enabled = false)
-            compose.onNodeWithText(entry.title).assertIsDisplayed()
+            compose.onAllNodes(hasText(entry.title))[0].assertIsDisplayed()
+            compose.onNodeWithText(compose.activity.getString(
+                R.string.task_history_filter, compose.activity.getString(R.string.task_history_all),
+            )).performClick()
+            click(R.string.export_task)
+            compose.onNodeWithText("task.completed").assertIsDisplayed()
             runBlocking {
                 assertEquals(OccurrenceStatus.Completed, app.persistence.occurrence(occurrence.id)?.status)
                 assertEquals(SessionStatus.Completed, app.persistence.session(started.id)?.status)

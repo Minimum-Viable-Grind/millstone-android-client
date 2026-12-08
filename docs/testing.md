@@ -21,20 +21,21 @@ Run on an authorized device. `LauncherSmokeTest` launches the real activity and 
 
 ## Native packaging
 
-Set `ANDROID_HOME` to the SDK. Use the pinned SDK and NDK tools to verify the debug APK on Linux x86_64.
+Set `ANDROID_HOME` to the SDK. Use the pinned SDK and NDK tools to verify the debug and release APKs on Linux x86_64.
 
 ```sh
-apk=app/build/outputs/apk/debug/app-debug.apk
-"$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$apk"
 readelf="$ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
 scratch=$(mktemp -d)
-for abi in arm64-v8a x86_64; do
-    unzip -p "$apk" "lib/$abi/libmillstone_smoke.so" > "$scratch/$abi.so"
-    "$readelf" --program-headers "$scratch/$abi.so"
+for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+    "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$apk"
+    unzip -Z1 "$apk" | awk '/^lib\/.*\.so$/' | while IFS= read -r library; do
+        unzip -p "$apk" "$library" > "$scratch/probe.so"
+        "$readelf" -h -lW "$scratch/probe.so"
+    done
 done
 ```
 
-Confirm both libraries appear in the APK and every `LOAD` segment has alignment at least `0x4000`. ZIP and ELF alignment checks establish packaging compatibility. Runtime coverage requires the device checks above.
+Confirm `libmillstone_smoke.so` and `libmillstone_lua.so` appear for both ABIs and every packaged library's `LOAD` segment has alignment of at least `0x4000`. Each segment's virtual address and file offset should agree modulo `0x4000`. ZIP and ELF alignment checks establish packaging compatibility. Runtime coverage requires the device checks above.
 
 ## Stage 01 results
 
@@ -183,5 +184,14 @@ Verified on December 8, 2026 with a physical Pixel 8 running Android 17, API 37,
 | Pixel device-event probe | The Android battery service simulated plugged-in, full power. The outbox recorded `plugged=true` and `charging=false` and the Lua callback completed. Disabling and restoring Wi-Fi produced default-network handoff callbacks and daily-file records. Both test settings were restored and the temporary fixture and installation were removed. |
 
 The initial power probe, with Millstone backgrounded, did not deliver the expected change during the test window. The foreground probe verified the same path. The Pixel already had DND active, so live DND transitions were skipped. Real screen unlock and home-wallpaper replacement on a disposable profile remain pending. See [device verification](device-automation.md#verification-on-a-disposable-device-or-profile).
+
+## Stage 10 results
+
+Verified on December 8, 2026 with the pinned toolchain and a Pixel 8 running Android 17, API 37, on `arm64-v8a` with 4 KiB pages. The [release candidate report](release-candidate.md) records the full Gradle command, artifact paths, ten acceptance criteria, device evidence and remaining manual checks.
+
+- All 50 JVM tests passed. Debug lint reported zero errors and twelve dependency-version warnings. Both APK variants built.
+- All 44 Pixel instrumentation tests passed. Room migration exercised a file seeded from the exported version 1 schema through version 4, verifying retention of import history, event IDs, export progress and script storage. New device regressions cover cancellation during import and folder preparation, and import event delivery during a root switch.
+- The separate Pixel smoke used Android Files and the debug ADB receiver to exercise startup, restart, recurring task execution, Lua, unprivileged sender rejection, snapshot replacement and real SAF outbox recovery. Two pulls deduplicated to 39 distinct event IDs. The smoke used a temporary installation and synthetic data.
+- APK ZIP alignment and ELF load-segment checks passed for both variants and ABIs. The release DEX and manifest excluded the Millstone debug entrypoint. Native runtime was verified on the Pixel. The emulator's missing system image and unavailable KVM left `x86_64` runtime pending. [Remaining release checks](release-candidate.md#remaining-release-checks)
 
 The debug APK signature and 16 KiB ZIP-alignment checks passed. The release manifest includes the normal network-state and wallpaper permissions and excludes the debug receiver, the restricted exact-alarm permission, internet access and broad external-storage access. Both variants use Room schema version 3.

@@ -46,4 +46,8 @@ The launcher delegates selection to the system picker and renders Room import st
 
 `device.AndroidDeviceSignals` observes process-lifetime Android broadcasts and the default network. `DeviceTransitions` filters baseline samples and duplicates before the Room ledger receives device events. The existing dispatcher supplies those events to Lua and the outbox. `SharedAssets` resolves bounded reads from the selected SAF tree. Separate Android adapters set home wallpaper and start finite script audio. Audio lifetime follows Millstone activity visibility and audio focus. See [device automation and platform limits](device-automation.md).
 
+## Stage 10 release candidate
+
+Import cancellation closes a still-running import while holding its coordinator lock. Room records the source tree with each import. Automation reads a consistent committed run and snapshot, and checks that the selected tree matches before dispatch and at invocation claims and service boundaries. History applies event category filters inside Room before pagination. Both reminder surfaces use Android's keyguard visibility and profile lock state for redaction. See the [release candidate report](release-candidate.md).
+
 The [master specification](millstone-android-master-prompt.md) governs interfaces and behavior.

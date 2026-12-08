@@ -1,6 +1,6 @@
 # Millstone Android roadmap
 
-Bootstrap and Stages 01–09 are complete. Stage 10 awaits an explicit request. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
+Bootstrap and Stages 01–10 produced the initial release candidate. The [release candidate report](release-candidate.md) records verified behavior and outstanding device checks. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
 
 ## Bootstrap findings
 
@@ -53,7 +53,7 @@ ViewModels call use cases. Repositories commit state and durable events before p
 
 ## Implementation stages
 
-Stages 01–09 are complete. Stage 10 is pending. Apply the acceptance checks in the stage prompts and record results before moving on.
+Stage 10 is the final implementation stage in this roadmap. The acceptance matrix records verification limits for the initial release.
 
 | Stage | Deliverable and evidence |
 | --- | --- |
@@ -66,14 +66,14 @@ Stages 01–09 are complete. Stage 10 is pending. Apply the acceptance checks in
 | 07 Events and outbox | Complete. Typed event producers, post-commit dispatch, Room migration, category settings and serialized daily export. Pixel tests covered migration and export eligibility. The local SAF provider and repeated ADB pulls verified UTF-8 and torn-tail recovery. See [event schema](event-schema.md), [pull workflow](sync-protocol.md#outbox-pull), and [test results](testing.md#stage-07-results). |
 | 08 Lua runtime | Complete. Embedded Lua 5.4.9, bounded native execution, durable task runs and callbacks, storage, reminder creation and Automation settings. Pixel tests exercised native limits and lifecycle. A SAF import and force-stop/relaunch confirmed startup callback restoration and one-time task runs. See the [Lua API](lua-api.md) and [test results](testing.md#stage-08-results). |
 | 09 Device automation | Complete. Process-lifetime device observers, home-wallpaper and finite script-audio actions, and permission status. A Pixel probe verified Lua playback plus power and default-network transitions through the outbox and Lua. Device checks for home-wallpaper replacement, DND and unlock are tracked in the test results. See [device automation](device-automation.md) and [test results](testing.md#stage-09-results). |
-| 10 Release candidate | Audit all master acceptance criteria, complete real screens, verify release manifests, migrations, outbox recovery and alignment, and run authorized end-to-end checks. Record the acceptance matrix, test evidence, APK path and outstanding manual checks. |
+| 10 Release candidate | Harden import cancellation and Lua source selection, extend keyguard redaction, expose folder onboarding and script settings, and filter History by event category. Room schema 4 records import source provenance. See the [acceptance matrix, artifacts and remaining manual checks](release-candidate.md). |
 
 Validation from Stage 01 uses `./gradlew assembleDebug testDebugUnitTest lintDebug` and, with an authorized target, `./gradlew connectedDebugAndroidTest`. Later stages update their applicable manuals and keep fixtures under `examples/` synthetic. Document actual build, install, import and pull commands as they become available.
 
 ## Assumptions, platform limits and decisions
 
 - Use the master prompt's defaults, including minSdk 34, the device's local wall clock for Org schedules, Room-backed app state, user-authored Lua and ADB-first development. Defer Play publication, kiosk controls, cloud or remote sync, Org editing, travel/time-zone handling, continuous monitoring and expanded Lua APIs.
-- Stage 04 must verify that the local `Millstone` subfolder is selectable in the system picker and accessible both through persisted SAF and ADB. Verify the debug receiver's shell permission (candidate `android.permission.DUMP`), sender rejection and the resulting import status. Use debug instrumentation if receiver protection cannot be verified. [SAF directory restrictions](https://developer.android.com/training/data-storage/shared/documents-files#access-restrictions)
+- The local Millstone subfolder supports both persisted SAF access and ADB transfers. The debug receiver requires `android.permission.DUMP` and reports a request-correlated outcome. [ADB import](sync-protocol.md#adb-import)
 - Exact alarms depend on special access. Full-screen presentation depends on notifications, channel importance, user settings and OS behavior. DND override depends on policy access and channel settings. Exercise denied paths and reconcile overdue state at startup. For API 37 background playback, verify the required foreground-service lifecycle and while-in-use capabilities or the exact-alarm permission exception for alarm audio. [Alarm scheduling](https://developer.android.com/develop/background-work/services/alarms) · [Full-screen intent limits](https://developer.android.com/about/versions/14/behavior-changes-14#secure-fsi) · [Android 17 audio hardening](https://developer.android.com/about/versions/17/changes/bg-audio)
-- Later-stage decisions include DST and month-end policies backed by Org fixtures, shared-provider append and repair behavior, the bounded background execution mechanism, and concrete asset limits. Use the master defaults and settle these at their owning stages, with tests and documentation.
-- No product question blocked Stage 01. Future build environments need access to the pinned artifacts or populated Gradle caches. Pixel installation and instrumentation require device authorization.
+- Org calendar handling, provider append and repair requirements and concrete Lua/media limits are documented in their implementation guides. [Org format](org-format.md) · [Synchronization](sync-protocol.md) · [Lua limits](lua-api.md#resource-limits-and-failure-recovery) · [Shared media limits](device-automation.md#shared-media-actions)
+- Future build environments need access to the pinned artifacts or populated Gradle caches. Pixel installation and instrumentation require device authorization.
