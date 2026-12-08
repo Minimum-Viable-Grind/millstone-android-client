@@ -64,6 +64,9 @@ class MainActivity : ComponentActivity() {
     private val taskViewModel by viewModels<TaskViewModel> {
         (application as MillstoneApplication).taskViewModelFactory
     }
+    private val automationViewModel by viewModels<AutomationViewModel> {
+        (application as MillstoneApplication).automationViewModelFactory
+    }
     private var resumed by mutableStateOf(false)
     private var locked by mutableStateOf(true)
     private var activeRoute by mutableIntStateOf(0)
@@ -117,7 +120,8 @@ class MainActivity : ComponentActivity() {
                     LauncherScreen(
                         nativeState, root, status, selecting, selectionIssue, reminders,
                         page, { page = it }, taskBoard, tasks?.isFailure == true, now, busy, failed,
-                        taskViewModel, syncViewModel, action, ::chooseRoot, ::openPermission,
+                        taskViewModel, syncViewModel, { AutomationScreen(automationViewModel) },
+                        action, ::chooseRoot, ::openPermission,
                     )
                 } else {
                     ReminderPanel(
@@ -205,6 +209,7 @@ private enum class LauncherPage(val label: Int) {
     Agenda(R.string.task_agenda_tab),
     Active(R.string.task_active_tab),
     History(R.string.task_history_tab),
+    Automation(R.string.automation_tab),
     Sync(R.string.sync_title),
     Settings(R.string.settings_title),
 }
@@ -227,6 +232,7 @@ private fun LauncherScreen(
     actionFailed: Boolean,
     taskViewModel: TaskViewModel,
     syncViewModel: SyncViewModel,
+    automation: @Composable () -> Unit,
     onTask: (TaskAction) -> Unit,
     onChooseRoot: () -> Unit,
     onPermission: (ReminderPermission) -> Unit,
@@ -273,6 +279,7 @@ private fun LauncherScreen(
                 )
                 LauncherPage.Sync -> SyncScreen(root, sync, status, syncViewModel)
                 LauncherPage.History -> TaskHistoryScreen(taskViewModel)
+                LauncherPage.Automation -> automation()
                 LauncherPage.Agenda, LauncherPage.Active -> when {
                     tasks == null -> Text(stringResource(if (loadFailed) R.string.task_load_failed else R.string.task_loading))
                     page == LauncherPage.Agenda -> TaskAgenda(tasks, busy, onTask)

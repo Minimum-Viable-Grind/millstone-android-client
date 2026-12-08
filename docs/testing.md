@@ -145,3 +145,23 @@ Verified on December 8, 2026 with a physical Pixel 8 running Android 17, API 37,
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The unsigned release APK is `app/build/outputs/apk/release/app-release-unsigned.apk`. The debug signature and 16 KiB ZIP alignment passed. Release manifest inspection confirmed exclusion of the debug import receiver and the restricted exact-alarm permission.
 
 Provider testing used the local Android Files provider. The revocation and recovery test used a fake grant to simulate an unavailable provider. See [provider requirements and desktop deduplication](sync-protocol.md#outbox-pull).
+
+## Stage 08 results
+
+Verified on December 8, 2026 with a physical Pixel 8 running Android 17, API 37, with 4 KiB pages.
+
+```sh
+./gradlew --offline --no-daemon --max-workers=1 --console=plain \
+  assembleDebug testDebugUnitTest lintDebug assembleRelease connectedDebugAndroidTest
+```
+
+| Check | Observed result |
+| --- | --- |
+| Build and lint | Debug and unsigned release APKs built. Lint reported zero errors and twelve dependency-version warnings. |
+| JVM | All 45 passed. New JVM tests verify bounded data encoding, malformed inputs and standard UTF-8 with supplementary characters and embedded NUL. |
+| Native Android tests | All 36 Pixel tests passed. Eight new tests exercised real JNI execution, state isolation, Unicode, text-only loading, restricted APIs, wall-clock and instruction limits, heap limits, service timeouts, persistent Room storage and reminders, unchanged and changed imports, removal, interrupted claims, callback reconstruction and bounded reminder feedback. |
+| SAF integration on Pixel | Imported one overdue and one unscheduled script task through the system picker. The outbox recorded both native runs and an `app.started` callback. Force-stop and relaunch restored the callback and preserved both task claims. The Automation tab displayed the imported script. The test installation and synthetic folder were removed. |
+
+Both APKs package the Lua license alongside `libmillstone_lua.so` for `arm64-v8a` and `x86_64`. The debug APK signature, APK ZIP alignment and ELF load-segment alignment passed. The release manifest excludes the debug import receiver and the restricted exact-alarm permission. The exported Room version 3 schema and upgrade tests are in the repository.
+
+Native execution was verified on the Pixel's arm64 runtime. x86_64 and 16 KiB runtime coverage remains pending. Future exact alarm delivery remains subject to the previously documented Android reminder limitations. See the [Lua lifecycle](lua-api.md#lifecycle).

@@ -110,6 +110,7 @@ internal class RoomPersistence(
     )
 
     override suspend fun latestImport() = imports.latestRun()?.value
+    override suspend fun latestSuccessfulImport() = imports.latestSuccessfulRun()?.value
     override fun observeLatestImport() = imports.observeLatestRun().map { it?.value }
     override suspend fun runningImports() = imports.runningRuns().map(ImportRunRow::value)
     override suspend fun importRun(id: UUID) = imports.run(id)?.value

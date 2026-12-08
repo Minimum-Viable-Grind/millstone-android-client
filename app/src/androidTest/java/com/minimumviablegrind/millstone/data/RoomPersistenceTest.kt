@@ -359,7 +359,7 @@ class RoomPersistenceTest {
         block: suspend (MillstoneDatabase) -> Result,
     ): Result {
         val file = Room.databaseBuilder(context, MillstoneDatabase::class.java, filename)
-            .addMigrations(MillstoneDatabase.MIGRATION_1_2).build()
+            .addMigrations(MillstoneDatabase.MIGRATION_1_2, MillstoneDatabase.MIGRATION_2_3).build()
         return try {
             block(file)
         } finally {

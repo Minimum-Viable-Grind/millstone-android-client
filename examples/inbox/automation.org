@@ -1,0 +1,8 @@
+* Millstone automation
+** TODO Review the Lua counter example
+:PROPERTIES:
+:ID: d4f220c1-9871-4c91-9fa5-ef97f66c613d
+:MILLSTONE_SCRIPT: automation-counter.lua
+:MILLSTONE_REMINDER: false
+:END:
+The script records its run count and creates a local reminder after five minutes.

@@ -40,13 +40,15 @@ internal class ReminderEngine(
 
     suspend fun refresh() = gate.withLock { settle() }
 
-    suspend fun alarmDelivered(delivery: AlarmDelivery) = gate.withLock {
-        val alarm = transitions.validates(runtime, delivery, clock.read().instant) ?: return@withLock
-        if (alarm.kind == AlarmKind.Script) {
-            scripts?.due(alarm)
-        } else {
-            settle()
+    suspend fun alarmDelivered(delivery: AlarmDelivery) {
+        val script = gate.withLock {
+            val alarm = transitions.validates(runtime, delivery, clock.read().instant) ?: return@withLock null
+            if (alarm.kind == AlarmKind.Script) alarm else {
+                settle()
+                null
+            }
         }
+        if (script != null) scripts?.due(script)
     }
 
     suspend fun shownOnScreen(surface: UUID, token: ReminderToken) = gate.withLock {

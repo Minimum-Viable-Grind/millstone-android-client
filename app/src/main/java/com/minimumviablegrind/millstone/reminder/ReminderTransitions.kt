@@ -132,7 +132,11 @@ internal class ReminderTransitions(private val newId: () -> UUID) {
         return NewEvent.capture(
             newId(), EventPayload.Reminder(type, reminder.originalDueAt, reminder.dueAt, reminder.attempt, snoozedUntil),
             clock,
-            EventCorrelation(taskId = task, occurrenceId = reminder.occurrenceId, reminderId = reminder.id),
+            EventCorrelation(
+                taskId = task, occurrenceId = reminder.occurrenceId, reminderId = reminder.id,
+                scriptFilename = reminder.scriptFilename, originEventId = reminder.originEventId,
+                causalDepth = reminder.causalDepth ?: 0,
+            ),
         )
     }
 

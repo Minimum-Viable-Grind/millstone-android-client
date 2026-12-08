@@ -1,6 +1,6 @@
 # Millstone Android
 
-Millstone is an Android client for task reminders, time tracking and local automation. The current build imports Org snapshots from a shared folder, presents scheduled reminders, tracks task execution, and exports daily event logs. See the [Room schema](docs/database-schema.md) and [Org format](docs/org-format.md).
+Millstone is an Android client for task reminders, time tracking and local automation. The current build imports Org snapshots from a shared folder, presents reminders, tracks task execution, exports daily event logs and runs user-authored Lua modules. See the [Room schema](docs/database-schema.md) and [Org format](docs/org-format.md).
 
 ## Build and run
 
@@ -25,3 +25,5 @@ The launcher shows **Native library ready** after its JNI smoke check. If it sho
 For first-run setup, push the [sample Org file](examples/inbox/tasks.org) and select the shared Millstone folder in **Settings**. The [synchronization guide](docs/sync-protocol.md) covers the folder layout and ADB workflow. The [reminder guide](docs/reminders.md) covers notification, full-screen and exact-alarm access. The [task-tracking guide](docs/task-tracking.md) explains Agenda, Active task and History. See the [roadmap](docs/roadmap.md), [architecture](docs/architecture.md) and [test instructions](docs/testing.md).
 
 Use Synchronization to check daily export progress and Settings to control which new events are eligible. See the [event schema](docs/event-schema.md) and [ADB pull instructions](docs/sync-protocol.md#outbox-pull).
+
+Automation shows enabled Lua files, subscriptions and invocation results. See the [Lua API](docs/lua-api.md), [example module](examples/inbox/automation-counter.lua) and [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -19,6 +19,11 @@ internal class RoomRuntimeReader(private val dao: RuntimeDao) : RuntimeReader {
     override suspend fun intervals(sessionId: UUID) = dao.intervals(sessionId).map(IntervalRow::value)
     override suspend fun invocations(scriptFilename: String) =
         dao.invocations(scriptFilename).map(InvocationRow::value)
+    override suspend fun scriptInvocation(id: UUID) = dao.scriptInvocation(id)?.value
+    override suspend fun latestInvocation(scriptFilename: String) = dao.latestInvocation(scriptFilename)?.value
+    override suspend fun runningInvocations() = dao.runningInvocations().map(InvocationRow::value)
+    override suspend fun callbackInvocation(scriptFilename: String, eventId: UUID) =
+        dao.callbackInvocation(scriptFilename, eventId)?.value
     override suspend fun scheduledInvocation(occurrenceId: UUID) = dao.scheduledInvocation(occurrenceId)?.value
     override suspend fun unscheduledInvocation(taskId: UUID, entryFingerprint: String, scriptFingerprint: String) =
         dao.unscheduledInvocation(taskId, entryFingerprint, scriptFingerprint)?.value

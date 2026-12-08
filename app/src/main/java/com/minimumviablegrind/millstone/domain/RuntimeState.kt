@@ -46,9 +46,13 @@ internal data class ReminderInstance(
     val timeoutAt: Instant? = null,
     val resolvedAt: Instant? = null,
     val scriptFilename: String? = null,
+    val originEventId: UUID? = null,
+    val causalDepth: Int? = null,
 ) {
     init {
         require(attempt > 0)
+        require((originEventId == null) == (causalDepth == null))
+        require(causalDepth == null || causalDepth > 0)
         require(timeoutAt == null || presentedAt != null)
         require(status != ReminderStatus.Presented || presentedAt != null)
         val terminal = when (status) {
@@ -112,7 +116,7 @@ internal data class SessionInterval(
     }
 }
 
-internal enum class InvocationKind { Scheduled, Unscheduled, Callback }
+internal enum class InvocationKind { Scheduled, Unscheduled, Callback, Registration }
 internal enum class InvocationStatus { Running, Completed, Failed, Interrupted }
 
 internal data class ScriptInvocation(
@@ -128,13 +132,16 @@ internal data class ScriptInvocation(
     val status: InvocationStatus = InvocationStatus.Running,
     val finishedAt: Instant? = null,
     val failure: String? = null,
+    val causalDepth: Int? = null,
 ) {
     init {
         require((status == InvocationStatus.Running) == (finishedAt == null))
+        require(causalDepth == null || (causalDepth > 0 && triggeringEventId != null))
         when (kind) {
             InvocationKind.Scheduled -> require(taskId != null && occurrenceId != null)
             InvocationKind.Unscheduled -> require(taskId != null && entryFingerprint != null)
             InvocationKind.Callback -> require(triggeringEventId != null)
+            InvocationKind.Registration -> Unit
         }
     }
 }

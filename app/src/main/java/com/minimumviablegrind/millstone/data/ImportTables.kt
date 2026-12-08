@@ -85,6 +85,9 @@ internal interface ImportDao {
     @Query("SELECT EXISTS(SELECT 1 FROM imported_scripts WHERE filename = :filename AND fingerprint IS NOT NULL)")
     suspend fun hasScriptAsset(filename: String): Boolean
 
+    @Query("SELECT * FROM import_runs WHERE status IN ('Completed', 'Partial') ORDER BY rowid DESC LIMIT 1")
+    suspend fun latestSuccessfulRun(): ImportRunRow?
+
     @Insert
     suspend fun insertRun(row: ImportRunRow)
 

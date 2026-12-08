@@ -290,6 +290,10 @@ class ReminderEngineTest {
         override suspend fun sessions(occurrenceId: UUID) = emptyList<Nothing>()
         override suspend fun intervals(sessionId: UUID) = emptyList<Nothing>()
         override suspend fun invocations(scriptFilename: String) = emptyList<Nothing>()
+        override suspend fun scriptInvocation(id: UUID) = null
+        override suspend fun latestInvocation(scriptFilename: String) = null
+        override suspend fun runningInvocations() = emptyList<Nothing>()
+        override suspend fun callbackInvocation(scriptFilename: String, eventId: UUID) = null
         override suspend fun scheduledInvocation(occurrenceId: UUID) = null
         override suspend fun unscheduledInvocation(taskId: UUID, entryFingerprint: String, scriptFingerprint: String) = null
         override suspend fun subscriptions(scriptFilename: String) = emptyList<Nothing>()

@@ -1,6 +1,6 @@
 # Millstone Android roadmap
 
-Bootstrap and Stages 01–07 are complete. Stage 08 awaits an explicit request. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
+Bootstrap and Stages 01–08 are complete. Stage 09 awaits an explicit request. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
 
 ## Bootstrap findings
 
@@ -20,7 +20,7 @@ Stage 01 resolved the pinned Gradle distribution, plugins and dependencies, buil
 
 ## Toolchain and dependency pins
 
-The scaffold and Room/KSP pins are verified. The Lua pin is a proposal for Stage 08. Keep the target at API 37. See [build standards](build-standards.md) for the implemented configuration.
+The scaffold, Room/KSP and Lua pins are verified. Keep the target at API 37. See [build standards](build-standards.md) for the implemented configuration.
 
 | Use | Proposed pin |
 | --- | --- |
@@ -32,7 +32,7 @@ The scaffold and Room/KSP pins are verified. The Lua pin is a proposal for Stage
 | Persistence | Room runtime, compiler, testing and Gradle plugin 2.8.4 with KSP 2.3.6 (KSP2). Generated code and version 1 export verified on the Pixel. |
 | Tests | JUnit 4.13.2, AndroidX Test Runner 1.7.0, AndroidX Test Ext JUnit 1.3.0 and Espresso Core 3.7.0. |
 | Native | NDK `30.0.16248370`, CMake 3.28.3 and Ninja 1.11.1, for `arm64-v8a` and `x86_64`. Find CMake on PATH or use an untracked local `cmake.dir` override. Check ELF load segment alignment and APK alignment (`zipalign -c -P 16 -v 4 <apk>`) for both ABIs. |
-| Embedded Lua (Stage 08) | Upstream Lua 5.4.9, archive SHA-256 `2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6` as published by Lua. Verify the archive and retain the license and provenance when vendoring. |
+| Embedded Lua (Stage 08) | Upstream Lua 5.4.9, verified archive SHA-256 `2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6`. See [source and license notices](../THIRD_PARTY_NOTICES.md). |
 
 Toolchain references include the [API level compatibility table](https://developer.android.com/build/releases/about-agp#api-level-support), [AGP 9.2 compatibility](https://developer.android.com/build/releases/agp-9-2-0-release-notes), [Gradle Java compatibility](https://docs.gradle.org/current/userguide/compatibility.html#java), [built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin), [CMake configuration](https://developer.android.com/studio/projects/install-ndk#vanilla_cmake), [Room releases](https://developer.android.com/jetpack/androidx/releases/room), [KSP 2.3.6](https://github.com/google/ksp/releases/tag/2.3.6), [16 KiB page guidance](https://developer.android.com/guide/practices/page-sizes) and the [Lua source archive index](https://www.lua.org/ftp/).
 
@@ -53,7 +53,7 @@ ViewModels call use cases. Repositories commit state and durable events before p
 
 ## Implementation stages
 
-Stages 01–07 are complete. Stages 08–10 are pending. Apply the acceptance checks in the stage prompts and record results before moving on.
+Stages 01–08 are complete. Stages 09–10 are pending. Apply the acceptance checks in the stage prompts and record results before moving on.
 
 | Stage | Deliverable and evidence |
 | --- | --- |
@@ -64,7 +64,7 @@ Stages 01–07 are complete. Stages 08–10 are pending. Apply the acceptance ch
 | 05 Reminders | Complete. Durable queue, snooze and timeout, alarm reconciliation, notifications and Compose presentation. Pixel verified exact delivery, the redacted full-screen surface and permission fallback posting. See [reminders](reminders.md) and [test results](testing.md#stage-05-results). |
 | 06 Task execution | Complete. Durable task actions, atomic reminder Start and task switching, Agenda, Active task and History. Pixel tests verified recurrence advancement, archived sessions and Room reopen. See [task tracking](task-tracking.md) and [test results](testing.md#stage-06-results). |
 | 07 Events and outbox | Complete. Typed event producers, post-commit dispatch, Room migration, category settings and serialized daily export. Pixel tests covered migration and export eligibility. The local SAF provider and repeated ADB pulls verified UTF-8 and torn-tail recovery. See [event schema](event-schema.md), [pull workflow](sync-protocol.md#outbox-pull), and [test results](testing.md#stage-07-results). |
-| 08 Lua runtime | Embed verified Lua with bounded execution, durable invocations and reconstructed subscriptions. Exercise the real JNI runtime, errors, resource limits and reimport/restart. Add `docs/lua-api.md`, examples and third-party notices. |
+| 08 Lua runtime | Complete. Embedded Lua 5.4.9, bounded native execution, durable task runs and callbacks, storage, reminder creation and Automation settings. Pixel tests exercised native limits and lifecycle. A SAF import and force-stop/relaunch confirmed startup callback restoration and one-time task runs. See the [Lua API](lua-api.md) and [test results](testing.md#stage-08-results). |
 | 09 Device automation | Observe supported Android events and complete the device and audio namespaces. Verify home-screen wallpaper, permission failures, lifecycle and background-audio limits. |
 | 10 Release candidate | Audit all master acceptance criteria, complete real screens, verify release manifests, migrations, outbox recovery and alignment, and run authorized end-to-end checks. Record the acceptance matrix, test evidence, APK path and outstanding manual checks. |
 

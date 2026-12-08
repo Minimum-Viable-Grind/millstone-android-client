@@ -34,6 +34,7 @@ internal class ImportCoordinator(
     private val clock: MillstoneClock,
     private val reportError: (String) -> Unit = {},
     private val onCommitted: suspend () -> Unit = {},
+    private val beforeImport: suspend () -> Unit = {},
 ) {
     private val reader = SnapshotReader(storage)
     private val reconciler = ImportReconciler()
@@ -42,6 +43,7 @@ internal class ImportCoordinator(
 
     suspend fun startup(): ImportOutcome? = lock.withLock {
         if (initialized) return@withLock null
+        beforeImport()
         recoverInterrupted()
         val uri = settings.settings().preferences.storageTreeUri ?: return@withLock null
         runImport(UUID.randomUUID(), ImportTrigger.Startup, uri)
@@ -50,6 +52,7 @@ internal class ImportCoordinator(
     suspend fun requestAdb(id: UUID): ImportOutcome {
         if (!lock.tryLock()) return ImportOutcome(id, ImportStatus.Failed, 1, "busy")
         return try {
+            beforeImport()
             recoverInterrupted()
             val previous = imports.importRun(id)
             if (previous != null) {
@@ -63,6 +66,7 @@ internal class ImportCoordinator(
     }
 
     suspend fun selectRoot(uri: String): Unit = lock.withLock {
+        beforeImport()
         recoverInterrupted()
         val previous = settings.settings().preferences.storageTreeUri
         val wasAccessible = previous == uri && rootProblem(uri) == null

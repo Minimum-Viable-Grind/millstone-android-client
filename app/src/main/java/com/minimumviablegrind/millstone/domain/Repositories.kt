@@ -13,6 +13,7 @@ internal interface SettingsRepository {
 internal interface ImportRepository {
     suspend fun snapshot(): ImportedSnapshot
     suspend fun latestImport(): ImportRun?
+    suspend fun latestSuccessfulImport(): ImportRun?
     fun observeLatestImport(): Flow<ImportRun?>
     suspend fun runningImports(): List<ImportRun>
     suspend fun importRun(id: UUID): ImportRun?
@@ -43,6 +44,10 @@ internal interface RuntimeReader {
     suspend fun sessions(occurrenceId: UUID): List<TaskSession>
     suspend fun intervals(sessionId: UUID): List<SessionInterval>
     suspend fun invocations(scriptFilename: String): List<ScriptInvocation>
+    suspend fun scriptInvocation(id: UUID): ScriptInvocation?
+    suspend fun latestInvocation(scriptFilename: String): ScriptInvocation?
+    suspend fun runningInvocations(): List<ScriptInvocation>
+    suspend fun callbackInvocation(scriptFilename: String, eventId: UUID): ScriptInvocation?
     suspend fun scheduledInvocation(occurrenceId: UUID): ScriptInvocation?
     suspend fun unscheduledInvocation(taskId: UUID, entryFingerprint: String, scriptFingerprint: String): ScriptInvocation?
     suspend fun subscriptions(scriptFilename: String): List<ScriptSubscription>

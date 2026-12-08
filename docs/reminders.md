@@ -15,7 +15,7 @@ Room commits the trigger event with each new queued attempt, and commits acknowl
 - **Sound and vibration.** A new foreground presentation uses its chosen sound or the system alarm sound, with audio focus and a finite vibration if requested. Repeating sound lasts only while that foreground presentation is active. Leaving the presentation stops app playback. Notification-first delivery uses the channel's system alarm sound and vibration settings, and opening its panel avoids a second app audio alert. Notification channels are stable and user-controlled. [Android 17 audio hardening](https://developer.android.com/about/versions/17/changes/bg-audio)
 - **Do Not Disturb.** An opted-in reminder can use a permitted notification channel after notification policy access is granted. Channel overrides remain under Android and user control. In-app playback respects the interruption filter. Millstone leaves the global DND setting alone.
 
-Open Millstone after a reboot to restore alarms. Ordinary closed-process alarm delivery is best effort, and a force-stopped app may need a manual launch. Scheduled scripts have durable desired schedule records. Their consumer is wired in the Lua stage.
+Open Millstone after a reboot to restore alarms. Ordinary closed-process alarm delivery is best effort, and a force-stopped app may need a manual launch. Scheduled Lua scripts use the same one-shot alarm infrastructure and a separate occurrence claim. See the [automation lifecycle](lua-api.md#lifecycle).
 
 ## Verification checklist
 

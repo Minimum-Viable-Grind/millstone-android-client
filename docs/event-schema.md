@@ -29,14 +29,14 @@ Identifiers in `data` are UUID strings except `script_filename`. A sync event ha
 | `reminder.snoozed` | Same reminder fields plus `snoozed_until` UTC timestamp for the next attempt. |
 | `sync.started`, `sync.completed`, `sync.failed` | Import ID, `trigger` (`startup` or `adb`), `status` (`running`, `completed`, `partial`, or `failed`), and nonnegative integers `source_count`, `entry_count`, `script_count`, and `error_count`. A failure may include a stable `failure_code`. Partial imports use `sync.completed` with `status=partial`. |
 | `app.started` | Empty object. Recorded once when the app process starts. |
-| `script.started`, `script.completed` | Script correlations above and task/occurrence IDs where applicable. Reserved for the automation stage. |
-| `script.failed` | Same script correlations plus `failure_code` (`runtime`, `interrupted`, `resource_limit`, `invalid_return`, or `unavailable`). Reserved. |
+| `script.started`, `script.completed` | Script correlations above and task/occurrence IDs where applicable. Recorded for registration, task runs and callbacks. |
+| `script.failed` | Same script correlations plus `failure_code` (`runtime`, `interrupted`, `resource_limit`, `invalid_return`, or `unavailable`). |
 | `device.dnd.changed` | `mode` (`off`, `priority`, `alarms`, `total_silence`, or `unknown`). Reserved for the device automation stage. |
 | `device.charging.changed` | `charging` boolean. Reserved. |
 | `device.screen.unlocked` | Empty object. Reserved. |
 | `device.network.changed` | `network` (`offline`, `wifi`, `cellular`, `ethernet`, or `other`). Reserved. |
 
-Stage 07 defines the reserved payloads. Actual script and device event producers belong to their respective stages. Network data is coarse and excludes SSIDs, addresses and hardware identifiers. Script failures use codes instead of source text. Pre-Stage 07 records retain their original payloads and identifiers. Earlier task records can lack `title`.
+Stage 08 records script events and carries causal IDs and depth on reminder events from script callbacks. Device event producers belong to Stage 09. Network data is coarse and excludes SSIDs, addresses and hardware identifiers. Script failures use codes instead of source text. Pre-Stage 07 records retain their original payloads and identifiers. Earlier task records can lack `title`.
 
 ## Delivery
 

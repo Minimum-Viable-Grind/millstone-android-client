@@ -29,7 +29,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ScriptPreferenceRow::class,
         ScriptValueRow::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(PersistenceConverters::class)
@@ -51,9 +51,21 @@ internal abstract class MillstoneDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reminder_instances ADD COLUMN originEventId TEXT")
+                db.execSQL("ALTER TABLE reminder_instances ADD COLUMN causalDepth INTEGER")
+                db.execSQL("ALTER TABLE script_invocations ADD COLUMN causalDepth INTEGER")
+                db.execSQL(
+                    "CREATE INDEX index_script_invocations_scriptFilename_triggeringEventId " +
+                        "ON script_invocations (scriptFilename, triggeringEventId)",
+                )
+            }
+        }
+
         fun open(context: Context): MillstoneDatabase =
             Room.databaseBuilder(context.applicationContext, MillstoneDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

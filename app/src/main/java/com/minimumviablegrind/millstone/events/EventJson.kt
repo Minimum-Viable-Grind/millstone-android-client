@@ -58,7 +58,9 @@ internal object EventJson {
         }
     }
 
-    fun line(record: RecordedEvent): String = buildJsonObject {
+    fun line(record: RecordedEvent): String = envelope(record).toString() + "\n"
+
+    fun envelope(record: RecordedEvent): JsonObject = buildJsonObject {
         val event = record.event
         val correlation = event.correlation
         put("schema_version", event.schemaVersion)
@@ -78,5 +80,5 @@ internal object EventJson {
             correlation.originEventId?.let { put("origin_event_id", it.toString()) }
             if (correlation.causalDepth != 0) put("causal_depth", correlation.causalDepth)
         })
-    }.toString() + "\n"
+    }
 }

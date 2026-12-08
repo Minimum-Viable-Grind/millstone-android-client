@@ -150,7 +150,8 @@ internal class SnapshotReader(private val storage: SharedTree) {
 
     private companion object {
         const val MAX_SCRIPTS = 256
-        const val MAX_SCRIPT_BYTES = 256 * 1024
         const val MAX_SNAPSHOT_SCRIPT_BYTES = 8 * 1024 * 1024
     }
 }
+
+internal const val MAX_SCRIPT_BYTES = 256 * 1024

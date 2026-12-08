@@ -38,6 +38,10 @@ The launcher delegates selection to the system picker and renders Room import st
 
 `domain.EventPayload` defines the producer contract. `events.EventJson` converts typed drafts and persisted envelopes to the wire format. The Room ledger stamps export eligibility in the state transaction. `EventDispatcher` follows committed sequence changes and reads missed batches from Room. One process-scoped `OutboxExporter` coalesces requests and serializes SAF writes through `AndroidSharedTree`. Each write precedes its durable checkpoint. Synchronization shows progress and Settings controls eligibility for new events. See the [event schema](event-schema.md) and [desktop pull workflow](sync-protocol.md#outbox-pull).
 
+## Stage 08 automation
+
+`automation.AutomationEngine` reconstructs subscriptions from verified SAF bytes and accepts committed events from its own dispatcher consumer. Room claims scheduled work, consumes its desired alarm and records invocation start in one transaction. Script outcomes and subscription changes are also transactional. Lua runs outside these transactions on one dedicated thread. `LuaRuntime` uses bounded binary values across JNI, and `ScriptServices` validates arguments before calling Room or requesting reminder reconciliation. The shared reminder engine invokes scheduled automation outside its presentation lock. See [Lua lifecycle, APIs and limits](lua-api.md).
+
 ## Later stage boundaries
 
-The [master specification](millstone-android-master-prompt.md) governs interfaces and behavior. Automation will consume committed records through the dispatcher. Device observation will live behind platform adapters. Embedded Lua will run on its own thread-confined serial execution context through a narrow JNI bridge. The smoke adapter is stateless and its serial IO lane does not provide thread affinity.
+The [master specification](millstone-android-master-prompt.md) governs interfaces and behavior. Device observation, home-screen wallpaper and audio playback will use Stage 09 platform adapters.

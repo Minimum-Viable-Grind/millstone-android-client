@@ -160,7 +160,7 @@ private fun readSchedule(heading: OrgHeading): OrgSchedule? {
     return OrgSchedule(dateTime, repeater)
 }
 
-private fun isRelativeAssetPath(value: String): Boolean =
+internal fun isRelativeAssetPath(value: String): Boolean =
     value.split('/').all { it.isNotBlank() && it != "." && it != ".." } &&
         value.none { it == '\\' || it == ':' || it.isISOControl() }
 

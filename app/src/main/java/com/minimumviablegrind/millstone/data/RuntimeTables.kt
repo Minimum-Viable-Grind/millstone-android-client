@@ -112,6 +112,7 @@ internal data class IntervalRow(
         Index(value = ["occurrenceId", "scheduledSlot"], unique = true),
         Index(value = ["taskId", "entryFingerprint", "scriptFingerprint", "unscheduledSlot"], unique = true),
         Index(value = ["scriptFilename", "startedAt", "id"]),
+        Index(value = ["scriptFilename", "triggeringEventId"]),
     ],
 )
 internal data class InvocationRow(
@@ -215,6 +216,18 @@ internal interface RuntimeDao {
 
     @Query("SELECT * FROM script_invocations WHERE scriptFilename = :filename ORDER BY startedAt, id")
     suspend fun invocations(filename: String): List<InvocationRow>
+
+    @Query("SELECT * FROM script_invocations WHERE id = :id")
+    suspend fun scriptInvocation(id: UUID): InvocationRow?
+
+    @Query("SELECT * FROM script_invocations WHERE scriptFilename = :filename ORDER BY startedAt DESC, rowid DESC LIMIT 1")
+    suspend fun latestInvocation(filename: String): InvocationRow?
+
+    @Query("SELECT * FROM script_invocations WHERE status = 'Running' ORDER BY startedAt, id")
+    suspend fun runningInvocations(): List<InvocationRow>
+
+    @Query("SELECT * FROM script_invocations WHERE scriptFilename = :filename AND triggeringEventId = :eventId LIMIT 1")
+    suspend fun callbackInvocation(filename: String, eventId: UUID): InvocationRow?
 
     @Query("SELECT * FROM script_invocations WHERE occurrenceId = :occurrenceId AND scheduledSlot = 1")
     suspend fun scheduledInvocation(occurrenceId: UUID): InvocationRow?
