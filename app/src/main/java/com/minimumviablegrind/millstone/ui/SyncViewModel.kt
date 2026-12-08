@@ -1,6 +1,5 @@
 package com.minimumviablegrind.millstone.ui
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.minimumviablegrind.millstone.domain.ImportDiagnostic
@@ -55,18 +54,6 @@ internal class SyncViewModel(
         .mapLatest { run -> SyncStatus(run, run?.let { imports.diagnostics(it.id) }.orEmpty()) }
         .catch { emit(SyncStatus(unavailable = true)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncStatus())
-
-    init {
-        processScope.launch {
-            try {
-                coordinator.startup()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                Log.w("MillstoneImport", "Could not initialize startup import")
-            }
-        }
-    }
 
     fun refreshRoot() {
         accessRefresh.update { it + 1 }

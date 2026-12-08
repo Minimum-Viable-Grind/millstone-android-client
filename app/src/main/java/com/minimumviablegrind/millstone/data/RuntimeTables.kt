@@ -137,6 +137,16 @@ internal interface RuntimeDao {
     @Query("SELECT * FROM occurrences WHERE taskId = :taskId ORDER BY identityStamp")
     suspend fun occurrences(taskId: UUID): List<OccurrenceRow>
 
+    @Query("""
+        SELECT occurrences.* FROM occurrences
+        JOIN imported_entries ON imported_entries.taskId = occurrences.taskId
+        LEFT JOIN recurrence_cursors ON recurrence_cursors.taskId = occurrences.taskId
+        WHERE occurrences.openTaskId IS NOT NULL
+            OR occurrences.id = recurrence_cursors.currentOccurrenceId
+            OR (occurrences.identityStamp = '' AND occurrences.completedAt IS NOT NULL)
+    """)
+    suspend fun agendaOccurrences(): List<OccurrenceRow>
+
     @Upsert
     suspend fun upsertCursors(rows: List<RecurrenceCursorRow>)
 
@@ -184,6 +194,9 @@ internal interface RuntimeDao {
 
     @Query("SELECT * FROM task_sessions WHERE occurrenceId = :occurrenceId ORDER BY startedAt, id")
     suspend fun sessions(occurrenceId: UUID): List<SessionRow>
+
+    @Query("SELECT * FROM task_sessions WHERE endedAt IS NOT NULL ORDER BY startedAt DESC, id DESC LIMIT :limit")
+    suspend fun recentFinishedSessions(limit: Int): List<SessionRow>
 
     @Insert
     suspend fun insertIntervals(rows: List<IntervalRow>)

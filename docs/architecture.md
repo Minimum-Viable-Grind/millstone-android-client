@@ -26,6 +26,14 @@ The persistence layer keeps snapshot definitions apart from local task state and
 
 The launcher delegates selection to the system picker and renders Room import status through `SyncViewModel`. The debug source set owns the protected ADB receiver. See the [synchronization guide](sync-protocol.md).
 
+## Stage 05 reminders
+
+`reminder.ReminderTransitions` plans durable queue and action changes inside a Room transaction. `ReminderEngine` serializes delivery, invokes Android adapters after commit, and validates alarm generations. A successful import refreshes desired schedules after its commit. The Compose surfaces confirm on-screen presentation and expose only the current reminder attempt's actions. See [reminder operation and permissions](reminders.md).
+
+## Stage 06 task execution
+
+`task.TaskEngine` reads and applies transitions inside the runtime repository transaction. It uses the reminder action planner for Start and import reconciliation's scheduling rules for Complete. Room invalidations drive lifecycle-aware Agenda, Active task and History queries. Session durations are derived from persisted intervals and clock readings. The ViewModel requests alarm reconciliation after commit. See [task state and time policy](task-tracking.md).
+
 ## Later stage boundaries
 
 The [master specification](millstone-android-master-prompt.md) governs interfaces and behavior. Compose screens will call domain use cases through their ViewModels. The dispatcher will consume committed records. SAF, alarms, and device observation will live behind platform adapters. Embedded Lua will run on its own thread-confined serial execution context through a narrow JNI bridge. The smoke adapter is stateless and its serial IO lane does not provide thread affinity.

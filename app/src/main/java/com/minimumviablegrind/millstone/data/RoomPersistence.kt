@@ -21,6 +21,11 @@ import com.minimumviablegrind.millstone.domain.RuntimeUpdate
 import com.minimumviablegrind.millstone.domain.ScriptStorageRepository
 import com.minimumviablegrind.millstone.domain.SettingsPreferences
 import com.minimumviablegrind.millstone.domain.SettingsRepository
+import com.minimumviablegrind.millstone.domain.TaskSession
+import com.minimumviablegrind.millstone.task.AgendaEntry
+import com.minimumviablegrind.millstone.task.SessionDetails
+import com.minimumviablegrind.millstone.task.TaskBoard
+import com.minimumviablegrind.millstone.task.TaskHistory
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.filterNotNull
@@ -60,6 +65,44 @@ internal class RoomPersistence(
         }
 
     override suspend fun snapshot(): ImportedSnapshot = database.withTransaction { readSnapshot() }
+
+    suspend fun taskDefinition(id: UUID) = imports.entry(id)?.value
+
+    suspend fun canScheduleScript(filename: String): Boolean =
+        settings().preferences.canRunAutomation && imports.hasScriptAsset(filename) && isScriptEnabled(filename)
+
+    fun observeTasks() = database.invalidationTracker.createFlow(
+        "imported_entries", "occurrences", "recurrence_cursors", "task_sessions", "session_intervals",
+    ).map {
+        database.withTransaction {
+            val occurrences = runtime.agendaOccurrences().map(OccurrenceRow::value).groupBy { it.taskId }
+            val agenda = imports.entries().map(ImportedEntryRow::value).mapNotNull { entry ->
+                val current = occurrences[entry.taskId]?.firstOrNull {
+                    (it.originalScheduledLocal == null) == (entry.schedule == null)
+                }?.takeUnless { it.status == OccurrenceStatus.Archived }
+                if (entry.schedule == null && current == null) null else AgendaEntry(entry, current)
+            }.sortedWith(compareBy(nullsLast()) { it.occurrence?.originalScheduledLocal ?: it.definition.schedule?.localTime })
+            TaskBoard(agenda, reader.liveSessions().map { sessionDetails(it) })
+        }
+    }
+
+    fun observeTaskHistory(limit: Int) = database.invalidationTracker.createFlow(
+        "task_sessions", "session_intervals", "occurrences", "event_ledger",
+    ).map {
+        database.withTransaction {
+            val sessions = runtime.recentFinishedSessions(limit + 1)
+            val events = ledger.recentEvents(limit + 1)
+            TaskHistory(
+                sessions.take(limit).map { sessionDetails(it.value) },
+                events.take(limit).map(EventRow::toDomain),
+                sessions.size > limit || events.size > limit,
+            )
+        }
+    }
+
+    private suspend fun sessionDetails(session: TaskSession) = SessionDetails(
+        session, reader.intervals(session.id), checkNotNull(reader.occurrence(session.occurrenceId)),
+    )
 
     private suspend fun readSnapshot() = ImportedSnapshot(
         imports.sources().map(ImportedSourceRow::value),

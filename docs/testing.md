@@ -90,3 +90,38 @@ Verified on 2026-12-07 with the pinned toolchain and a physical Pixel 8 running 
 | `aapt2 dump xmltree <apk> --file AndroidManifest.xml` and `dexdump -l plain <release-apk>` | Debug manifest declares the receiver with DUMP protection. Release manifest and DEX exclude the import receiver. The signed debug APK passed `apksigner verify` and the 16 KiB ZIP alignment check for both ABIs. |
 
 The [synchronization guide](sync-protocol.md) lists the first-run and ADB commands. The debug APK is `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Stage 05 results
+
+Verified on December 7–8, 2026 with a physical Pixel 8 running Android 17, API 37, with 4 KiB pages.
+
+| Command or check | Observed result |
+| --- | --- |
+| `./gradlew --offline --no-daemon --console=plain assembleDebug testDebugUnitTest lintDebug assembleRelease connectedDebugAndroidTest` | Exit 0. Debug and unsigned release built. All 36 JVM tests and 17 Pixel tests passed. Lint reported zero errors and twelve dependency-version warnings. |
+| Fake clock and alarm tests | Verified queue priority, stable delivery identity, duplicate and stale rejection, inexact fallback, startup reconciliation, timeout and action semantics, and the scheduled-script consumer contract. |
+| Pixel instrumentation | Exercised immutable one-shot alarm creation and cancellation, actual permission queries, and the foreground Compose surface. Back left a required reminder pending, acknowledgment committed one event, and the screen-awake flag cleared after resolution. |
+| Pixel test fixture via the [debug ADB import](sync-protocol.md#adb-import) | A screen-off exact alarm listed by `adb shell dumpsys alarm` fired at the scheduled minute and opened the redacted full-screen surface. With notifications denied, an overdue reminder stayed queued with no deadline. Granting notifications with full-screen access denied posted a standard notification and started the configured timeout. |
+| `adb logcat -d -s MillstoneAlert:I` and `adb shell dumpsys vibrator_manager` | The unlocked foreground fixture logged media playback starting, and the vibrator service recorded a completed alarm pulse. |
+| APK checks | The debug signature and 16 KiB ZIP alignment passed. Release inspection confirmed the debug import receiver and `USE_EXACT_ALARM` permission were absent. |
+
+The fallback notification appeared on the device. A manual shade tap remains to be checked because UI automation could not obtain an idle notification shade. The playback and vibration checks use platform traces. Custom sound quality, DND override behavior and presentation on other devices remain manual checks. See the [reminder checklist](reminders.md#verification-checklist).
+
+## Stage 06 results
+
+Verified on December 8, 2026 with a physical Pixel 8 running Android 17, API 37, with 4 KiB pages.
+
+```sh
+./gradlew --offline --no-daemon --max-workers=1 --console=plain \
+  assembleDebug testDebugUnitTest lintDebug assembleRelease connectedDebugAndroidTest
+```
+
+| Check | Observed result |
+| --- | --- |
+| Build and lint | Debug and unsigned release APKs built. Lint reported zero errors and twelve dependency-version warnings. The single-worker run cleared an internal lint failure in the first parallel run. |
+| JVM tests | All 39 passed. Clock tests covered same-boot wall-clock jumps, changed and unknown boot counts, backward readings and exclusion of paused time. |
+| Room on Pixel | Concurrent starts maintained one running session. Duplicate actions, paused and restarted sessions, archived sessions, stale reminder attempts, recurrence completion, reimport and alarm generations were exercised. File-backed Room reopen preserved the running interval and a simulated reboot produced a durable estimate. |
+| Compose on Pixel | Starting from a reminder acknowledged it and opened Active task. Activity recreation restored the session. Pause, Resume and Complete updated the persisted state, Agenda status and History. All 25 Pixel tests passed. |
+
+The APKs are `app/build/outputs/apk/debug/app-debug.apk` and `app/build/outputs/apk/release/app-release-unsigned.apk`. The debug signature and 16 KiB ZIP alignment checks passed. Release manifest inspection confirmed the debug import receiver and `USE_EXACT_ALARM` permission were absent. Room's schema export remains version 1.
+
+Reboot recovery used a changed boot-count reading and a reopened database. A physical reboot and force-stop/relaunch while a task is running remain manual checks. See the [time policy](task-tracking.md#time).

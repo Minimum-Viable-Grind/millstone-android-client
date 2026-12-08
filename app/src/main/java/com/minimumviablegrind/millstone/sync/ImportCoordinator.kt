@@ -34,6 +34,7 @@ internal class ImportCoordinator(
     private val scripts: ScriptStorageRepository,
     private val clock: MillstoneClock,
     private val reportError: (String) -> Unit = {},
+    private val onCommitted: suspend () -> Unit = {},
 ) {
     private val reader = SnapshotReader(storage)
     private val reconciler = ImportReconciler()
@@ -146,20 +147,21 @@ internal class ImportCoordinator(
             scriptCount = read.snapshot.scripts.size,
             errorCount = errors,
         )
-        return try {
+        try {
             imports.replaceSnapshot(result, read.snapshot, read.diagnostics, event(result, finished, EventType.SyncCompleted)) {
                 prior -> reconciler.plan(
                     this, prior, read.snapshot, finished, settings.settings().preferences.canRunAutomation,
                     scripts::isScriptEnabled,
                 )
             }
-            ImportOutcome(id, result.status, errors)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             reportError("Could not commit a validated import snapshot")
-            fail(run, read.diagnostics + error("commit_failed", "Could not commit the snapshot. Previous definitions were kept"))
+            return fail(run, read.diagnostics + error("commit_failed", "Could not commit the snapshot. Previous definitions were kept"))
         }
+        onCommitted()
+        return ImportOutcome(id, result.status, errors)
     }
 
     private suspend fun fail(run: ImportRun, diagnostics: List<ImportDiagnostic>): ImportOutcome {

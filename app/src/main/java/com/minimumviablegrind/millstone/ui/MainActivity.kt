@@ -1,8 +1,14 @@
 package com.minimumviablegrind.millstone.ui
 
 import android.app.Activity
+import android.app.KeyguardManager
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,7 +17,8 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -25,7 +32,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -36,6 +45,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.minimumviablegrind.millstone.MillstoneApplication
 import com.minimumviablegrind.millstone.R
 import com.minimumviablegrind.millstone.domain.ImportStatus
+import com.minimumviablegrind.millstone.domain.ClockReading
+import com.minimumviablegrind.millstone.domain.SessionStatus
+import com.minimumviablegrind.millstone.reminder.ReminderBoard
+import com.minimumviablegrind.millstone.task.TaskAction
+import com.minimumviablegrind.millstone.task.TaskBoard
 
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<LauncherViewModel> {
@@ -43,6 +57,18 @@ class MainActivity : ComponentActivity() {
     }
     private val syncViewModel by viewModels<SyncViewModel> {
         (application as MillstoneApplication).syncViewModelFactory
+    }
+    private val reminderViewModel by viewModels<ReminderViewModel> {
+        (application as MillstoneApplication).reminderViewModelFactory
+    }
+    private val taskViewModel by viewModels<TaskViewModel> {
+        (application as MillstoneApplication).taskViewModelFactory
+    }
+    private var resumed by mutableStateOf(false)
+    private var locked by mutableStateOf(true)
+    private var activeRoute by mutableIntStateOf(0)
+    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        reminderViewModel.refresh()
     }
     private val folderPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -56,6 +82,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        route(intent)
         val sync = syncViewModel
         enableEdgeToEdge()
         setContent {
@@ -64,16 +91,101 @@ class MainActivity : ComponentActivity() {
             val status by sync.sync.collectAsStateWithLifecycle()
             val selecting by sync.isSelecting.collectAsStateWithLifecycle()
             val selectionIssue by sync.folderSelectionIssue.collectAsStateWithLifecycle()
+            val reminders by reminderViewModel.board.collectAsStateWithLifecycle()
+            val tasks by taskViewModel.board.collectAsStateWithLifecycle()
+            val busy by taskViewModel.busy.collectAsStateWithLifecycle()
+            val failed by taskViewModel.failed.collectAsStateWithLifecycle()
+            val taskBoard = tasks?.getOrNull()
+            val live = taskBoard?.live.orEmpty()
+            val running = live.firstOrNull { it.session.status == SessionStatus.Running }
+            var page by rememberSaveable { mutableStateOf(LauncherPage.Sync) }
+            LaunchedEffect(activeRoute) { if (activeRoute != 0) page = LauncherPage.Active }
+            val showElapsed = reminders.active != null || page == LauncherPage.Active || page == LauncherPage.Dashboard
+            val now = rememberSessionClock(taskViewModel, resumed && !locked && showElapsed, running)
+            val action: (TaskAction) -> Unit = { taskAction ->
+                taskViewModel.act(taskAction) {
+                    if (taskAction is TaskAction.Start || taskAction is TaskAction.Resume ||
+                        taskAction is TaskAction.StartFromReminder
+                    ) page = LauncherPage.Active
+                }
+            }
+            RefreshRemindersWhenDue(reminders, resumed, reminderViewModel::refresh)
             val colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
             MaterialTheme(colorScheme = colorScheme) {
-                LauncherScreen(nativeState, root, status, selecting, selectionIssue, ::chooseRoot)
+                val active = reminders.active
+                if (active == null) {
+                    LauncherScreen(
+                        nativeState, root, status, selecting, selectionIssue, reminders,
+                        page, { page = it }, taskBoard, tasks?.isFailure == true, now, busy, failed,
+                        taskViewModel, action, ::chooseRoot, ::openPermission,
+                    )
+                } else {
+                    ReminderPanel(
+                        active, reminders.activeEntry, resumed, locked, window,
+                        reminderViewModel::shown, reminderViewModel::act,
+                        ReminderTaskControls(
+                            live.firstOrNull { it.session.occurrenceId == active.occurrenceId },
+                            now, busy, failed, { action(TaskAction.StartFromReminder(it)) }, action,
+                        ),
+                    )
+                }
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
+        resumed = true
+        refreshKeyguard()
+        reminderViewModel.setVisible(true, (application as MillstoneApplication)::awaitStartupImport)
         syncViewModel.refreshRoot()
+    }
+
+    override fun onPause() {
+        resumed = false
+        reminderViewModel.setVisible(false, (application as MillstoneApplication)::awaitStartupImport)
+        super.onPause()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        route(intent)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        refreshKeyguard()
+    }
+
+    private fun refreshKeyguard() {
+        locked = getSystemService(KeyguardManager::class.java)?.isDeviceLocked != false
+    }
+
+    private fun route(intent: Intent) {
+        if (intent.getBooleanExtra(OPEN_ACTIVE, false)) {
+            intent.removeExtra(OPEN_ACTIVE)
+            activeRoute++
+        }
+    }
+
+    private fun openPermission(permission: ReminderPermission) {
+        if (permission == ReminderPermission.Notifications) {
+            permissionRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        val packageUri = Uri.fromParts("package", packageName, null)
+        val intent = when (permission) {
+            ReminderPermission.Exact -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)
+            ReminderPermission.FullScreen -> Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri)
+            ReminderPermission.Dnd -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+            else -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.reminder_settings_unavailable, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun chooseRoot() {
@@ -82,11 +194,22 @@ class MainActivity : ComponentActivity() {
         ))
     }
 
-    private companion object {
-        const val ACCESS_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    internal companion object {
+        const val OPEN_ACTIVE = "millstone.open_active"
+        private const val ACCESS_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     }
 }
 
+private enum class LauncherPage(val label: Int) {
+    Dashboard(R.string.reminder_tab),
+    Agenda(R.string.task_agenda_tab),
+    Active(R.string.task_active_tab),
+    History(R.string.task_history_tab),
+    Sync(R.string.sync_title),
+    Settings(R.string.settings_title),
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LauncherScreen(
     nativeState: NativeCheckState,
@@ -94,9 +217,19 @@ private fun LauncherScreen(
     sync: SyncStatus,
     isSelecting: Boolean,
     selectionIssue: String?,
+    reminders: ReminderBoard,
+    page: LauncherPage,
+    onPage: (LauncherPage) -> Unit,
+    tasks: TaskBoard?,
+    loadFailed: Boolean,
+    now: ClockReading?,
+    busy: Boolean,
+    actionFailed: Boolean,
+    taskViewModel: TaskViewModel,
+    onTask: (TaskAction) -> Unit,
     onChooseRoot: () -> Unit,
+    onPermission: (ReminderPermission) -> Unit,
 ) {
-    var settings by rememberSaveable { mutableStateOf(false) }
     val status = when (nativeState) {
         NativeCheckState.Checking -> R.string.native_check_running
         NativeCheckState.Ready -> R.string.native_check_ready
@@ -110,30 +243,39 @@ private fun LauncherScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
-            Row {
-                TextButton(onClick = { settings = false }, enabled = settings) {
-                    Text(stringResource(R.string.sync_title))
-                }
-                TextButton(onClick = { settings = true }, enabled = !settings) {
-                    Text(stringResource(R.string.settings_title))
+            FlowRow {
+                LauncherPage.entries.forEach {
+                    TextButton(onClick = { onPage(it) }, enabled = it != page) { Text(stringResource(it.label)) }
                 }
             }
-            if (settings) {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
-                        Text(stringResource(R.string.storage_title), style = MaterialTheme.typography.titleLarge)
-                        RootSummary(root)
-                    }
-                    item {
-                        Button(onClick = onChooseRoot, enabled = !isSelecting) {
-                            Text(stringResource(R.string.storage_choose))
+            if (actionFailed) Text(stringResource(R.string.task_action_failed), color = MaterialTheme.colorScheme.error)
+            when (page) {
+                LauncherPage.Settings -> {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            Text(stringResource(R.string.storage_title), style = MaterialTheme.typography.titleLarge)
+                            RootSummary(root)
                         }
-                        if (isSelecting) Text(stringResource(R.string.storage_saving))
-                        if (selectionIssue != null) Text(selectionIssue, color = MaterialTheme.colorScheme.error)
+                        item {
+                            Button(onClick = onChooseRoot, enabled = !isSelecting) {
+                                Text(stringResource(R.string.storage_choose))
+                            }
+                            if (isSelecting) Text(stringResource(R.string.storage_saving))
+                            if (selectionIssue != null) Text(selectionIssue, color = MaterialTheme.colorScheme.error)
+                        }
+                        item { ReminderPermissionSettings(reminders, onPermission) }
                     }
                 }
-            } else {
-                SyncScreen(root, sync, status)
+                LauncherPage.Dashboard -> ReminderDashboard(
+                    reminders, tasks?.live?.firstOrNull { it.session.status == SessionStatus.Running }, now,
+                )
+                LauncherPage.Sync -> SyncScreen(root, sync, status)
+                LauncherPage.History -> TaskHistoryScreen(taskViewModel)
+                LauncherPage.Agenda, LauncherPage.Active -> when {
+                    tasks == null -> Text(stringResource(if (loadFailed) R.string.task_load_failed else R.string.task_loading))
+                    page == LauncherPage.Agenda -> TaskAgenda(tasks, busy, onTask)
+                    else -> ActiveTasks(tasks, now, busy, onTask)
+                }
             }
         }
     }

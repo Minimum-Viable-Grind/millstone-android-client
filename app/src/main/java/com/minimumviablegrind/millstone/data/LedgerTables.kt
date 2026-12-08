@@ -100,6 +100,9 @@ internal interface LedgerDao {
     @Query("SELECT * FROM event_ledger WHERE sequence > :sequence ORDER BY sequence LIMIT :limit")
     suspend fun eventsAfter(sequence: Long, limit: Int): List<EventRow>
 
+    @Query("SELECT * FROM event_ledger ORDER BY sequence DESC LIMIT :limit")
+    suspend fun recentEvents(limit: Int): List<EventRow>
+
     @Query("""
         SELECT * FROM event_ledger
         WHERE exportDate = :date AND sequence > :sequence

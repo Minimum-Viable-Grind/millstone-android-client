@@ -1,6 +1,6 @@
 # Millstone Android
 
-Millstone is an Android client for task reminders, time tracking and local automation. The current build imports Org snapshots from a shared folder and displays import status in Compose. See the [Room schema](docs/database-schema.md) and [Org format](docs/org-format.md).
+Millstone is an Android client for task reminders, time tracking and local automation. The current build imports Org snapshots from a shared folder, presents scheduled reminders and tracks task sessions and local completion. See the [Room schema](docs/database-schema.md) and [Org format](docs/org-format.md).
 
 ## Build and run
 
@@ -22,4 +22,4 @@ adb shell am start -W -n com.minimumviablegrind.millstone/.ui.MainActivity
 
 The launcher shows **Native library ready** after its JNI smoke check. If it shows **Native library unavailable**, inspect `adb logcat -d -s MillstoneNative`. Use `adb -s SERIAL` when multiple devices are connected.
 
-For first-run setup, push the [sample Org file](examples/inbox/tasks.org) and select the shared Millstone folder in **Settings**. The [synchronization guide](docs/sync-protocol.md) covers the folder layout, ADB request and Logcat result. See the [roadmap](docs/roadmap.md), [architecture](docs/architecture.md) and [test instructions](docs/testing.md).
+For first-run setup, push the [sample Org file](examples/inbox/tasks.org) and select the shared Millstone folder in **Settings**. The [synchronization guide](docs/sync-protocol.md) covers the folder layout and ADB workflow. The [reminder guide](docs/reminders.md) covers notification, full-screen and exact-alarm access. The [task-tracking guide](docs/task-tracking.md) explains Agenda, Active task and History. See the [roadmap](docs/roadmap.md), [architecture](docs/architecture.md) and [test instructions](docs/testing.md).

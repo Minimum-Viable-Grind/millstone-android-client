@@ -16,10 +16,23 @@ import com.minimumviablegrind.millstone.domain.RuntimeUpdate
 import com.minimumviablegrind.millstone.domain.SubscriptionReplacement
 import com.minimumviablegrind.millstone.domain.TodoState
 import com.minimumviablegrind.millstone.org.RecurrenceCalculator
+import java.time.DateTimeException
 import java.time.Instant
 import java.util.UUID
 
 internal class ImportReconciler(private val newId: () -> UUID = UUID::randomUUID) {
+    suspend fun completeOccurrence(
+        state: RuntimeReader,
+        occurrence: Occurrence,
+        entry: ImportedEntry?,
+        clock: ClockReading,
+        isScriptEnabled: suspend (String) -> Boolean,
+    ): RuntimeUpdate {
+        val edits = Plan(state, clock, state.desiredAlarms(), newId)
+        edits.complete(occurrence, entry, isScriptEnabled)
+        return edits.finish(emptyList())
+    }
+
     suspend fun plan(
         state: RuntimeReader,
         previous: ImportedSnapshot,
@@ -120,13 +133,62 @@ internal class ImportReconciler(private val newId: () -> UUID = UUID::randomUUID
                 stopActions(desired.id)
                 return
             }
-            if (active.requestsReminder && desired.scheduledAt != null) {
-                reconcileReminder(active, desired, desired.scheduledAt)
+            scheduleActions(active, desired) { it in enabledScripts }
+        }
+
+        suspend fun complete(
+            occurrence: Occurrence,
+            entry: ImportedEntry?,
+            isScriptEnabled: suspend (String) -> Boolean,
+        ) {
+            changedOccurrences += occurrence.copy(status = OccurrenceStatus.Completed, completedAt = clock.instant)
+            stopActions(occurrence.id)
+            if (occurrence.status != OccurrenceStatus.Open || entry?.canHaveOccurrence() != true) return
+            val cursor = state.recurrence(occurrence.taskId) ?: return
+            val schedule = cursor.importedSchedule
+            if (cursor.currentOccurrenceId != occurrence.id || schedule != entry.schedule || schedule.repeater == null) {
+                return
+            }
+            val history = state.occurrences(occurrence.taskId).associateBy { it.originalScheduledLocal }
+            var previous = checkNotNull(occurrence.originalScheduledLocal)
+            var anchor = clock.instant
+            // Each collision consumes one distinct completed key. Bound the search by the ledger.
+            repeat(history.size + 1) {
+                val next = try {
+                    RecurrenceCalculator.next(schedule, previous, anchor, clock.zoneId)
+                } catch (_: DateTimeException) {
+                    null // The next date exceeds the supported calendar.
+                } ?: return
+                if (next.scheduledAt > Instant.ofEpochMilli(Long.MAX_VALUE)) return
+                val existing = history[next.localTime]
+                if (existing?.status != OccurrenceStatus.Completed && next.localTime != occurrence.originalScheduledLocal) {
+                    val successor = Occurrence(
+                        existing?.id ?: newId(), occurrence.taskId, entry.title, next.localTime,
+                        existing?.scheduledAt ?: next.scheduledAt,
+                    )
+                    if (existing == null) newOccurrences += successor else changedOccurrences += successor
+                    cursors += cursor.copy(currentOccurrenceId = successor.id)
+                    scheduleActions(entry, successor, isScriptEnabled)
+                    return
+                }
+                previous = next.localTime
+                anchor = maxOf(anchor, next.scheduledAt)
+            }
+        }
+
+        private suspend fun scheduleActions(
+            entry: ImportedEntry,
+            desired: Occurrence,
+            isScriptEnabled: suspend (String) -> Boolean,
+        ) {
+            if (entry.requestsReminder && desired.scheduledAt != null) {
+                reconcileReminder(entry, desired, desired.scheduledAt)
             } else {
                 cancelReminder(desired.id)
             }
-            val runScript = active.scriptFilename in enabledScripts &&
-                desired.scheduledAt != null && state.scheduledInvocation(desired.id) == null
+            val runScript = desired.scheduledAt != null && entry.requestsScript &&
+                state.scheduledInvocation(desired.id) == null &&
+                isScriptEnabled(checkNotNull(entry.scriptFilename))
             alarm(AlarmKind.Script, desired.id, desired.scheduledAt.takeIf { runScript })
         }
 

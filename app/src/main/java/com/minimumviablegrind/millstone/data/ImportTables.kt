@@ -76,8 +76,14 @@ internal interface ImportDao {
     @Query("SELECT * FROM imported_entries ORDER BY sourceFilename, line")
     suspend fun entries(): List<ImportedEntryRow>
 
+    @Query("SELECT * FROM imported_entries WHERE taskId = :id")
+    suspend fun entry(id: UUID): ImportedEntryRow?
+
     @Query("SELECT * FROM imported_scripts ORDER BY filename")
     suspend fun scripts(): List<ImportedScriptRow>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM imported_scripts WHERE filename = :filename AND fingerprint IS NOT NULL)")
+    suspend fun hasScriptAsset(filename: String): Boolean
 
     @Insert
     suspend fun insertRun(row: ImportRunRow)
