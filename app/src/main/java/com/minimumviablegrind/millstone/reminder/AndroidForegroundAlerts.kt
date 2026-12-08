@@ -14,8 +14,9 @@ import android.util.Log
 import androidx.core.net.toUri
 import com.minimumviablegrind.millstone.domain.ReminderInstance
 import com.minimumviablegrind.millstone.domain.SettingsRepository
+import com.minimumviablegrind.millstone.sync.AssetDirectory
 import com.minimumviablegrind.millstone.sync.SharedTree
-import com.minimumviablegrind.millstone.sync.named
+import com.minimumviablegrind.millstone.sync.asset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -103,19 +104,9 @@ internal class AndroidForegroundAlerts(
 
     private suspend fun soundUri(sound: String): Uri? {
         if (sound == "default") return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-        val parts = sound.split('/')
-        if (parts.any { it.isBlank() || it == "." || it == ".." } ||
-            sound.any { it == '\\' || it == ':' || it.isISOControl() }
-        ) return null
         return try {
             val tree = settings.settings().preferences.storageTreeUri ?: return null
-            val root = storage.root(tree)
-            var document = storage.children(root).named("sounds") ?: return null
-            for (part in parts) {
-                if (!document.directory) return null
-                document = storage.children(document).named(part) ?: return null
-            }
-            document.takeUnless { it.directory }?.uri?.toUri()
+            storage.asset(tree, AssetDirectory.Sounds, sound)?.uri?.toUri()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

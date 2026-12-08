@@ -1,6 +1,6 @@
 # Millstone Android roadmap
 
-Bootstrap and Stages 01–08 are complete. Stage 09 awaits an explicit request. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
+Bootstrap and Stages 01–09 are complete. Stage 10 awaits an explicit request. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
 
 ## Bootstrap findings
 
@@ -53,7 +53,7 @@ ViewModels call use cases. Repositories commit state and durable events before p
 
 ## Implementation stages
 
-Stages 01–08 are complete. Stages 09–10 are pending. Apply the acceptance checks in the stage prompts and record results before moving on.
+Stages 01–09 are complete. Stage 10 is pending. Apply the acceptance checks in the stage prompts and record results before moving on.
 
 | Stage | Deliverable and evidence |
 | --- | --- |
@@ -65,7 +65,7 @@ Stages 01–08 are complete. Stages 09–10 are pending. Apply the acceptance ch
 | 06 Task execution | Complete. Durable task actions, atomic reminder Start and task switching, Agenda, Active task and History. Pixel tests verified recurrence advancement, archived sessions and Room reopen. See [task tracking](task-tracking.md) and [test results](testing.md#stage-06-results). |
 | 07 Events and outbox | Complete. Typed event producers, post-commit dispatch, Room migration, category settings and serialized daily export. Pixel tests covered migration and export eligibility. The local SAF provider and repeated ADB pulls verified UTF-8 and torn-tail recovery. See [event schema](event-schema.md), [pull workflow](sync-protocol.md#outbox-pull), and [test results](testing.md#stage-07-results). |
 | 08 Lua runtime | Complete. Embedded Lua 5.4.9, bounded native execution, durable task runs and callbacks, storage, reminder creation and Automation settings. Pixel tests exercised native limits and lifecycle. A SAF import and force-stop/relaunch confirmed startup callback restoration and one-time task runs. See the [Lua API](lua-api.md) and [test results](testing.md#stage-08-results). |
-| 09 Device automation | Observe supported Android events and complete the device and audio namespaces. Verify home-screen wallpaper, permission failures, lifecycle and background-audio limits. |
+| 09 Device automation | Complete. Process-lifetime device observers, home-wallpaper and finite script-audio actions, and permission status. A Pixel probe verified Lua playback plus power and default-network transitions through the outbox and Lua. Device checks for home-wallpaper replacement, DND and unlock are tracked in the test results. See [device automation](device-automation.md) and [test results](testing.md#stage-09-results). |
 | 10 Release candidate | Audit all master acceptance criteria, complete real screens, verify release manifests, migrations, outbox recovery and alignment, and run authorized end-to-end checks. Record the acceptance matrix, test evidence, APK path and outstanding manual checks. |
 
 Validation from Stage 01 uses `./gradlew assembleDebug testDebugUnitTest lintDebug` and, with an authorized target, `./gradlew connectedDebugAndroidTest`. Later stages update their applicable manuals and keep fixtures under `examples/` synthetic. Document actual build, install, import and pull commands as they become available.

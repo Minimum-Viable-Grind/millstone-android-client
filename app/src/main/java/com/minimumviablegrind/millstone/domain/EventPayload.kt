@@ -52,7 +52,7 @@ internal sealed interface EventPayload {
         override val type = EventType.DeviceDndChanged
     }
 
-    data class ChargingChanged(val charging: Boolean) : EventPayload {
+    data class ChargingChanged(val charging: Boolean, val plugged: Boolean) : EventPayload {
         override val type = EventType.DeviceChargingChanged
     }
 

@@ -30,8 +30,9 @@ class LuaRuntimeTest {
         val script = """
             assert(_VERSION == "Lua 5.4")
             assert(io == nil and os == nil and debug == nil and package == nil)
-            assert(load == nil and require == nil and coroutine == nil and millstone.audio == nil)
-            assert(millstone.device == nil)
+            assert(load == nil and require == nil and coroutine == nil)
+            assert(type(millstone.audio.play) == "function")
+            assert(type(millstone.device.set_wallpaper) == "function")
             local n = 0
             return {
                 register = function()
@@ -79,6 +80,8 @@ class LuaRuntimeTest {
         for (code in listOf(
             "millstone.reminder.create({title = 'invalid'})",
             "millstone.storage.set('key', 1)",
+            "millstone.audio.play('clip.wav')",
+            "millstone.device.set_wallpaper('photo.png')",
             "millstone.event.on('script.failed', function() end)",
         )) {
             val state = lua.open("return {register = function() $code end}".encodeToByteArray(), noCalls)

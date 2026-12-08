@@ -31,12 +31,12 @@ Identifiers in `data` are UUID strings except `script_filename`. A sync event ha
 | `app.started` | Empty object. Recorded once when the app process starts. |
 | `script.started`, `script.completed` | Script correlations above and task/occurrence IDs where applicable. Recorded for registration, task runs and callbacks. |
 | `script.failed` | Same script correlations plus `failure_code` (`runtime`, `interrupted`, `resource_limit`, `invalid_return`, or `unavailable`). |
-| `device.dnd.changed` | `mode` (`off`, `priority`, `alarms`, `total_silence`, or `unknown`). Reserved for the device automation stage. |
-| `device.charging.changed` | `charging` boolean. Reserved. |
-| `device.screen.unlocked` | Empty object. Reserved. |
-| `device.network.changed` | `network` (`offline`, `wifi`, `cellular`, `ethernet`, or `other`). Reserved. |
+| `device.dnd.changed` | `mode` (`off`, `priority`, `alarms`, or `total_silence` from the Android observer), and `enabled` boolean for a known mode. |
+| `device.charging.changed` | `charging` boolean for an actively charging battery and `plugged` boolean for a power connection. |
+| `device.screen.unlocked` | Empty object. Recorded on Android user presence after wake, with duplicates in one wake period suppressed. |
+| `device.network.changed` | `network` (`offline`, `wifi`, `cellular`, `ethernet`, or `other`), and `available` boolean for a default network with internet capability. |
 
-Stage 08 records script events and carries causal IDs and depth on reminder events from script callbacks. Device event producers belong to Stage 09. Network data is coarse and excludes SSIDs, addresses and hardware identifiers. Script failures use codes instead of source text. Pre-Stage 07 records retain their original payloads and identifiers. Earlier task records can lack `title`.
+Stage 08 records script events and carries causal IDs and depth on reminder events from script callbacks. Stage 09 records device transitions from live Android signals after baselining. Network data is coarse and excludes SSIDs, addresses and hardware identifiers. Script failures use codes instead of source text. Pre-Stage 07 records retain their original payloads and identifiers. Earlier task records can lack `title`. [Device observation policy](device-automation.md)
 
 ## Delivery
 

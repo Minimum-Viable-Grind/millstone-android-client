@@ -207,6 +207,27 @@ class AutomationEngineTest {
         assertNotNull(fixture.store.callbackInvocation("ok.lua", event.id))
     }
 
+    @Test
+    fun platformOutcomesReachLuaAndInvalidAssetNamesNeverReachTheAdapter() = runBlocking {
+        fixture.org = entry(UUID.randomUUID(), "Platform", "platform.lua") +
+            entry(UUID.randomUUID(), "Invalid", "invalid.lua")
+        fixture.scripts["platform.lua"] = """
+            return {run=function()
+                assert(millstone.device.set_wallpaper("album/海.png") == true)
+                local ok, reason = millstone.audio.play("clip.wav")
+                assert(ok == nil and reason == "audio_focus_denied")
+                assert(millstone.storage.set("result", reason))
+            end}
+        """.trimIndent()
+        fixture.scripts["invalid.lua"] = """
+            return {run=function() millstone.device.set_wallpaper("../photo.png") end}
+        """.trimIndent()
+        fixture.start()
+        assertEquals(listOf("content://fixture:album/海.png", "content://fixture:clip.wav"), fixture.platformCalls)
+        assertEquals("\"audio_focus_denied\"", fixture.value("platform.lua", "result"))
+        assertEquals("lua_error", fixture.store.latestInvocation("invalid.lua")?.failure)
+    }
+
     private fun entry(task: UUID, title: String, script: String, scheduled: String? = null) = buildString {
         appendLine("* TODO $title")
         scheduled?.let { appendLine("SCHEDULED: $it") }
@@ -228,6 +249,7 @@ class AutomationEngineTest {
         var org = ""
         val scripts = mutableMapOf<String, String>()
         val reports = mutableListOf<String>()
+        val platformCalls = mutableListOf<String>()
         private var cursor = 0L
         var engine = createEngine()
             private set
@@ -237,7 +259,16 @@ class AutomationEngineTest {
 
         private fun createEngine() = AutomationEngine(
             store, store, store, store, SharedScriptSource(this), clock, LuaRuntime(bootstrap()),
-            {}, { reports += it }, { _, _, _ -> },
+            {}, { reports += it },
+            HomeWallpaperAction { tree, file ->
+                platformCalls += "$tree:$file"
+                PlatformActionResult.Applied
+            },
+            AudioPlaybackAction { tree, file ->
+                platformCalls += "$tree:$file"
+                PlatformActionResult.Unavailable("audio_focus_denied")
+            },
+            { _, _, _ -> },
         )
 
         private fun coordinator() = ImportCoordinator(this, store, store, store, clock)

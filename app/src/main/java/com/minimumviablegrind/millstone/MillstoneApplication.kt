@@ -11,6 +11,13 @@ import com.minimumviablegrind.millstone.automation.SharedScriptSource
 import com.minimumviablegrind.millstone.clock.AndroidMillstoneClock
 import com.minimumviablegrind.millstone.data.MillstoneDatabase
 import com.minimumviablegrind.millstone.data.RoomPersistence
+import com.minimumviablegrind.millstone.device.ActivityVisibility
+import com.minimumviablegrind.millstone.device.AndroidDeviceSignals
+import com.minimumviablegrind.millstone.device.AndroidHomeWallpaper
+import com.minimumviablegrind.millstone.device.AndroidScriptAudio
+import com.minimumviablegrind.millstone.device.AndroidWallpaperBackend
+import com.minimumviablegrind.millstone.device.DeviceEvents
+import com.minimumviablegrind.millstone.device.WallpaperAccess
 import com.minimumviablegrind.millstone.domain.MillstoneClock
 import com.minimumviablegrind.millstone.domain.EventPayload
 import com.minimumviablegrind.millstone.domain.NewEvent
@@ -24,6 +31,7 @@ import com.minimumviablegrind.millstone.reminder.ReminderEngine
 import com.minimumviablegrind.millstone.reminder.ScheduledScriptDelivery
 import com.minimumviablegrind.millstone.sync.AndroidSharedTree
 import com.minimumviablegrind.millstone.sync.ImportCoordinator
+import com.minimumviablegrind.millstone.sync.SharedAssets
 import com.minimumviablegrind.millstone.task.TaskEngine
 import com.minimumviablegrind.millstone.ui.LauncherViewModel
 import com.minimumviablegrind.millstone.ui.AutomationViewModel
@@ -35,8 +43,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -51,6 +62,13 @@ class MillstoneApplication : Application() {
         TaskEngine(persistence, clock, persistence::taskDefinition, persistence::canScheduleScript)
     }
     private val sharedTree by lazy { AndroidSharedTree(contentResolver, Dispatchers.IO) }
+    private val visibility = ActivityVisibility()
+    private val deviceSignals by lazy { AndroidDeviceSignals(this) { Log.w("MillstoneDevice", it) } }
+    private val wallpaperBackend by lazy { AndroidWallpaperBackend(this) }
+    private val wallpaperState = MutableStateFlow<WallpaperAccess?>(null)
+    internal val wallpaperAccess = wallpaperState.asStateFlow()
+    internal val networkObservation get() = deviceSignals.observesNetwork
+    private val assets by lazy { SharedAssets(sharedTree) }
     private val outbox by lazy {
         OutboxExporter(
             processScope, persistence, sharedTree, { persistence.settings().preferences.storageTreeUri },
@@ -70,6 +88,8 @@ class MillstoneApplication : Application() {
             persistence, persistence, persistence, persistence, SharedScriptSource(sharedTree), clock,
             LuaRuntime(resources.openRawResource(R.raw.millstone_lua_api).use { it.readBytes() }),
             { scheduleChanges.trySend(Unit) }, { Log.w("MillstoneLua", it) },
+            AndroidHomeWallpaper(assets, wallpaperBackend, Dispatchers.IO),
+            AndroidScriptAudio(this, assets, visibility.visible, processScope, Dispatchers.IO) { Log.i("MillstoneAudio", it) },
         ) { level, filename, message ->
             val priority = when (level) {
                 ScriptLogLevel.Debug -> Log.DEBUG
@@ -115,6 +135,17 @@ class MillstoneApplication : Application() {
                     }
                 }
                 persistence.append(NewEvent.capture(UUID.randomUUID(), EventPayload.AppStarted, reading))
+                processScope.launch {
+                    try {
+                        DeviceEvents(deviceSignals, persistence) {
+                            Log.w("MillstoneDevice", "Could not save an observed device transition")
+                        }.observe()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        Log.w("MillstoneDevice", "Device observation stopped")
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -125,7 +156,18 @@ class MillstoneApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(visibility)
         startupEvent.start()
+    }
+
+    override fun onTerminate() {
+        unregisterActivityLifecycleCallbacks(visibility)
+        processScope.cancel()
+        super.onTerminate()
+    }
+
+    internal fun refreshDeviceCapabilities() {
+        processScope.launch(Dispatchers.IO) { wallpaperState.value = wallpaperBackend.access() }
     }
 
     private suspend fun refreshAlarmState() {

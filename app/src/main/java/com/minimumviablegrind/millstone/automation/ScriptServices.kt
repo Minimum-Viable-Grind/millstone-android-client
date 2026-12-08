@@ -12,6 +12,7 @@ import com.minimumviablegrind.millstone.domain.RuntimeRepository
 import com.minimumviablegrind.millstone.domain.RuntimeUpdate
 import com.minimumviablegrind.millstone.domain.ScriptStorageRepository
 import com.minimumviablegrind.millstone.org.isRelativeAssetPath
+import com.minimumviablegrind.millstone.sync.isLogicalAssetName
 import java.time.Duration
 import java.util.UUID
 import kotlinx.serialization.json.Json
@@ -32,6 +33,8 @@ internal class ScriptServices(
     private val clock: MillstoneClock,
     private val isCurrent: suspend (ScriptIdentity) -> Boolean,
     private val requestSchedules: () -> Unit,
+    private val wallpaper: HomeWallpaperAction,
+    private val audio: AudioPlaybackAction,
     private val log: (ScriptLogLevel, String, String) -> Unit,
 ) {
     fun bind(identity: ScriptIdentity, origin: RecordedEvent? = null): LuaServices {
@@ -79,6 +82,17 @@ internal class ScriptServices(
                     }
                     requestSchedules()
                     JsonPrimitive(reminder.id.toString())
+                }
+                "device.set_wallpaper", "audio.play" -> {
+                    val filename = requireNotNull(args.string("filename")) { "Expected an asset filename" }
+                    require(isLogicalAssetName(filename)) { "Expected a relative asset filename" }
+                    requireCurrent(identity)
+                    val outcome = if (operation == "device.set_wallpaper") wallpaper.set(identity.root, filename)
+                        else audio.play(identity.root, filename)
+                    when (outcome) {
+                        PlatformActionResult.Applied -> JsonPrimitive(true)
+                        is PlatformActionResult.Unavailable -> throw LuaServiceFailure(outcome.code)
+                    }
                 }
                 "log.debug", "log.info", "log.warn", "log.error" -> {
                     val level = when (operation) {

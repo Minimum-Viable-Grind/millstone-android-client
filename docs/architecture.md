@@ -42,6 +42,8 @@ The launcher delegates selection to the system picker and renders Room import st
 
 `automation.AutomationEngine` reconstructs subscriptions from verified SAF bytes and accepts committed events from its own dispatcher consumer. Room claims scheduled work, consumes its desired alarm and records invocation start in one transaction. Script outcomes and subscription changes are also transactional. Lua runs outside these transactions on one dedicated thread. `LuaRuntime` uses bounded binary values across JNI, and `ScriptServices` validates arguments before calling Room or requesting reminder reconciliation. The shared reminder engine invokes scheduled automation outside its presentation lock. See [Lua lifecycle, APIs and limits](lua-api.md).
 
-## Later stage boundaries
+## Stage 09 device integration
 
-The [master specification](millstone-android-master-prompt.md) governs interfaces and behavior. Device observation, home-screen wallpaper and audio playback will use Stage 09 platform adapters.
+`device.AndroidDeviceSignals` observes process-lifetime Android broadcasts and the default network. `DeviceTransitions` filters baseline samples and duplicates before the Room ledger receives device events. The existing dispatcher supplies those events to Lua and the outbox. `SharedAssets` resolves bounded reads from the selected SAF tree. Separate Android adapters set home wallpaper and start finite script audio. Audio lifetime follows Millstone activity visibility and audio focus. See [device automation and platform limits](device-automation.md).
+
+The [master specification](millstone-android-master-prompt.md) governs interfaces and behavior.

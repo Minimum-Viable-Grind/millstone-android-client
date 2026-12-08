@@ -116,7 +116,8 @@ internal class LuaHostCall(private val job: Job?, private val services: LuaServi
             val name = operation.decodeToString(throwOnInvalidSequence = true)
             val arguments = LuaWire.decode(input)
             val result = runBlocking(job ?: kotlin.coroutines.EmptyCoroutineContext) {
-                withTimeoutOrNull(250) { services.call(name, arguments) }
+                val timeout = if (name == "audio.play" || name == "device.set_wallpaper") 1_500L else 250L
+                withTimeoutOrNull(timeout) { services.call(name, arguments) }
             } ?: throw LuaServiceFailure("service_timeout")
             buildJsonObject { put("value", result) }
         } catch (failure: IllegalArgumentException) {

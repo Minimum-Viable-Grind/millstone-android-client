@@ -165,3 +165,23 @@ Verified on December 8, 2026 with a physical Pixel 8 running Android 17, API 37,
 Both APKs package the Lua license alongside `libmillstone_lua.so` for `arm64-v8a` and `x86_64`. The debug APK signature, APK ZIP alignment and ELF load-segment alignment passed. The release manifest excludes the debug import receiver and the restricted exact-alarm permission. The exported Room version 3 schema and upgrade tests are in the repository.
 
 Native execution was verified on the Pixel's arm64 runtime. x86_64 and 16 KiB runtime coverage remains pending. Future exact alarm delivery remains subject to the previously documented Android reminder limitations. See the [Lua lifecycle](lua-api.md#lifecycle).
+
+## Stage 09 results
+
+Verified on December 8, 2026 with a physical Pixel 8 running Android 17, API 37, with 4 KiB pages.
+
+```sh
+./gradlew --offline --no-daemon --max-workers=1 --console=plain \
+  assembleDebug testDebugUnitTest lintDebug assembleRelease connectedDebugAndroidTest
+```
+
+| Check | Observed result |
+| --- | --- |
+| Build, JVM and lint | Both APK variants built. All 50 JVM tests passed. Lint reported zero errors and twelve dependency-version warnings. New tests covered observer seeding, deduplication, capture time, observer cancellation, and asset validation. |
+| Pixel instrumentation | All 41 tests passed. New checks used the real default-network registration and Android wallpaper permission APIs. They verified observer teardown, home-only wallpaper targeting with a recording backend, invalid-image and permission handling, visibility-gated audio, and Lua success and error responses. |
+| Pixel SAF audio and wallpaper probe | Lua played a short WAV from the selected tree while Millstone was visible and returned `asset_not_found` for a missing wallpaper. |
+| Pixel device-event probe | The Android battery service simulated plugged-in, full power. The outbox recorded `plugged=true` and `charging=false` and the Lua callback completed. Disabling and restoring Wi-Fi produced default-network handoff callbacks and daily-file records. Both test settings were restored and the temporary fixture and installation were removed. |
+
+The initial power probe, with Millstone backgrounded, did not deliver the expected change during the test window. The foreground probe verified the same path. The Pixel already had DND active, so live DND transitions were skipped. Real screen unlock and home-wallpaper replacement on a disposable profile remain pending. See [device verification](device-automation.md#verification-on-a-disposable-device-or-profile).
+
+The debug APK signature and 16 KiB ZIP-alignment checks passed. The release manifest includes the normal network-state and wallpaper permissions and excludes the debug receiver, the restricted exact-alarm permission, internet access and broad external-storage access. Both variants use Room schema version 3.

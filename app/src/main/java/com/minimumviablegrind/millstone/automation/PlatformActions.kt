@@ -6,9 +6,9 @@ internal sealed interface PlatformActionResult {
 }
 
 internal fun interface HomeWallpaperAction {
-    suspend fun set(filename: String): PlatformActionResult
+    suspend fun set(treeUri: String, filename: String): PlatformActionResult
 }
 
 internal fun interface AudioPlaybackAction {
-    suspend fun play(filename: String): PlatformActionResult
+    suspend fun play(treeUri: String, filename: String): PlatformActionResult
 }

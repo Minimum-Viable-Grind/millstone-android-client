@@ -40,3 +40,5 @@ Stage 04 supplies validated Org snapshots and applies occurrence and desired-sch
 Stage 06 uses the existing version 1 tables for live and finished sessions, interval durations and local completion. Task switching, reminder Start and recurrence advancement use the runtime transaction with event writes. Agenda and History are Room queries over the existing tables. See the [task-tracking guide](task-tracking.md).
 
 Stage 08 creates invocation claims before native execution. A scheduled claim consumes the desired alarm in the same transaction. An interrupted claim stays consumed. Both invocation outcomes and registration descriptors are persisted. Standalone reminders made by a callback persist the source event ID and causal depth, which their reminder events reuse. See the [automation lifecycle](lua-api.md#lifecycle).
+
+Stage 09 writes observed device transitions through the existing event ledger. Initial device observations seed process-local state. The coarse payloads and capture-time export settings use the existing version 3 schema. See the [device event definitions](event-schema.md#payloads).

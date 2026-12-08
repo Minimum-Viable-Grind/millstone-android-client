@@ -27,3 +27,5 @@ For first-run setup, push the [sample Org file](examples/inbox/tasks.org) and se
 Use Synchronization to check daily export progress and Settings to control which new events are eligible. See the [event schema](docs/event-schema.md) and [ADB pull instructions](docs/sync-protocol.md#outbox-pull).
 
 Automation shows enabled Lua files, subscriptions and invocation results. See the [Lua API](docs/lua-api.md), [example module](examples/inbox/automation-counter.lua) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+Settings shows device observation and media capabilities. Lua can observe supported device transitions, set home wallpaper, and play finite audio while Millstone is visible. See [Android device automation](docs/device-automation.md).

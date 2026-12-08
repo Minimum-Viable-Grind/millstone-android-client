@@ -3,6 +3,7 @@ package com.minimumviablegrind.millstone.events
 import com.minimumviablegrind.millstone.domain.EventPayload
 import com.minimumviablegrind.millstone.domain.DndMode
 import com.minimumviablegrind.millstone.domain.NewEvent
+import com.minimumviablegrind.millstone.domain.NetworkKind
 import com.minimumviablegrind.millstone.domain.RecordedEvent
 import com.minimumviablegrind.millstone.domain.ScriptFailure
 import com.minimumviablegrind.millstone.domain.TaskEventSource
@@ -48,12 +49,18 @@ internal object EventJson {
                 }
                 put("failure_code", code)
             }
-            is EventPayload.DndChanged -> put("mode", when (payload.mode) {
-                DndMode.TotalSilence -> "total_silence"
-                else -> payload.mode.name.lowercase()
-            })
-            is EventPayload.ChargingChanged -> put("charging", payload.charging)
-            is EventPayload.NetworkChanged -> put("network", payload.network.name.lowercase())
+            is EventPayload.DndChanged -> {
+                put("mode", if (payload.mode == DndMode.TotalSilence) "total_silence" else payload.mode.name.lowercase())
+                if (payload.mode != DndMode.Unknown) put("enabled", payload.mode != DndMode.Off)
+            }
+            is EventPayload.ChargingChanged -> {
+                put("charging", payload.charging)
+                put("plugged", payload.plugged)
+            }
+            is EventPayload.NetworkChanged -> {
+                put("network", payload.network.name.lowercase())
+                put("available", payload.network != NetworkKind.Offline)
+            }
             EventPayload.AppStarted, EventPayload.ScreenUnlocked -> Unit
         }
     }

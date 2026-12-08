@@ -67,6 +67,15 @@
     <string name="task_elapsed">Elapsed %1$s</string>
     <string name="export_title">Outbox export</string>
     <string name="automation_tab">Automation</string>
+    <string name="device_settings">Device automation</string>
+    <string name="device_wallpaper_allowed">Home wallpaper changes are allowed.</string>
+    <string name="device_wallpaper_unsupported">Home wallpaper changes are unavailable on this device.</string>
+    <string name="device_wallpaper_denied">Android has blocked wallpaper changes.</string>
+    <string name="device_network_allowed">Default network observation is active.</string>
+    <string name="device_network_unavailable">Default network observation is unavailable.</string>
+    <string name="device_dnd_allowed">Do Not Disturb observation is allowed.</string>
+    <string name="device_dnd_unavailable">Grant Do Not Disturb access below to observe changes.</string>
+    <string name="device_audio_visible">Script audio requires a visible Millstone activity and Android audio focus.</string>
     <string name="automation_enable">Enable automation</string>
     <string name="automation_choose_root">Choose a shared folder in Settings to load scripts.</string>
     <string name="automation_update_failed">Could not update automation settings.</string>

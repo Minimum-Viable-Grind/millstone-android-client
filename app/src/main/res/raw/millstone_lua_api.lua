@@ -139,6 +139,12 @@ millstone = {
     reminder = {
         create = function(options) return call("reminder.create", options, true) end
     },
+    device = {
+        set_wallpaper = function(filename) return call("device.set_wallpaper", { filename = filename }, true) end
+    },
+    audio = {
+        play = function(filename) return call("audio.play", { filename = filename }, true) end
+    },
     storage = {
         null = null,
         get = function(key, default)

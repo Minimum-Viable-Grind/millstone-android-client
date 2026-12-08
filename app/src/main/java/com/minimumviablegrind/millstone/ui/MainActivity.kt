@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
                         nativeState, root, status, selecting, selectionIssue, reminders,
                         page, { page = it }, taskBoard, tasks?.isFailure == true, now, busy, failed,
                         taskViewModel, syncViewModel, { AutomationScreen(automationViewModel) },
+                        { DeviceSettings(application as MillstoneApplication, reminders.permissions.dndAccess) },
                         action, ::chooseRoot, ::openPermission,
                     )
                 } else {
@@ -142,6 +143,7 @@ class MainActivity : ComponentActivity() {
         resumed = true
         refreshKeyguard()
         reminderViewModel.setVisible(true, (application as MillstoneApplication)::awaitStartupImport)
+        (application as MillstoneApplication).refreshDeviceCapabilities()
         syncViewModel.refreshRoot()
     }
 
@@ -233,6 +235,7 @@ private fun LauncherScreen(
     taskViewModel: TaskViewModel,
     syncViewModel: SyncViewModel,
     automation: @Composable () -> Unit,
+    deviceSettings: @Composable () -> Unit,
     onTask: (TaskAction) -> Unit,
     onChooseRoot: () -> Unit,
     onPermission: (ReminderPermission) -> Unit,
@@ -271,6 +274,7 @@ private fun LauncherScreen(
                             if (selectionIssue != null) Text(selectionIssue, color = MaterialTheme.colorScheme.error)
                         }
                         item { ExportSettings(syncViewModel) }
+                        item { deviceSettings() }
                         item { ReminderPermissionSettings(reminders, onPermission) }
                     }
                 }

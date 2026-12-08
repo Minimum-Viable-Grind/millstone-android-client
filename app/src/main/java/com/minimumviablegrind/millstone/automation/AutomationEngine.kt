@@ -68,12 +68,14 @@ internal class AutomationEngine(
     private val lua: LuaRuntime,
     private val requestSchedules: () -> Unit,
     private val report: (String) -> Unit,
+    wallpaper: HomeWallpaperAction,
+    audio: AudioPlaybackAction,
     log: (ScriptLogLevel, String, String) -> Unit,
 ) {
     private val gate = Mutex()
     private val active = mutableMapOf<String, Loaded>()
     private val registrationFailures = mutableMapOf<String, ScriptIdentity>()
-    private val services = ScriptServices(runtime, storage, clock, ::isCurrent, requestSchedules, log)
+    private val services = ScriptServices(runtime, storage, clock, ::isCurrent, requestSchedules, wallpaper, audio, log)
     private val mutableBoard = MutableStateFlow(AutomationBoard())
     val board = mutableBoard.asStateFlow()
     private var readyRoot: String? = null
