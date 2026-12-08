@@ -1,6 +1,6 @@
 # Millstone Android
 
-Millstone is an Android client for task reminders, time tracking and local automation. The Stage 01 build opens a Compose launcher and displays the result of a C99/JNI smoke check.
+Millstone is an Android client for task reminders, time tracking and local automation. The current build opens a Compose launcher and displays the result of a C99/JNI smoke check. Stage 02 adds the [Room persistence layer](docs/database-schema.md).
 
 ## Build and run
 
@@ -22,4 +22,4 @@ adb shell am start -W -n com.minimumviablegrind.millstone/.ui.MainActivity
 
 The launcher should show **Native library ready**. If it shows **Native library unavailable**, inspect `adb logcat -d -s MillstoneNative`. Use `adb -s SERIAL` when multiple devices are connected.
 
-Stage 01 requires no first-run storage grant or Android runtime permissions. The directory picker and ADB import workflow belong to Stage 04. See the [roadmap](docs/roadmap.md), [architecture](docs/architecture.md) and [test instructions](docs/testing.md).
+The current launcher needs no first-run storage grant or Android runtime permissions. The directory picker and ADB import workflow belong to Stage 04. See the [roadmap](docs/roadmap.md), [architecture](docs/architecture.md) and [test instructions](docs/testing.md).

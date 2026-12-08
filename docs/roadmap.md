@@ -1,6 +1,6 @@
 # Millstone Android roadmap
 
-Bootstrap and Stage 01 are complete. Stage 02 awaits an explicit request. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
+Bootstrap and Stages 01–02 are complete. Stage 03 awaits an explicit request. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
 
 ## Bootstrap findings
 
@@ -20,7 +20,7 @@ Stage 01 resolved the pinned Gradle distribution, plugins and dependencies, buil
 
 ## Toolchain and dependency pins
 
-Stage 01 pins are verified in the scaffold. Room, KSP and Lua pins are proposals for their owning stages. Keep the target at API 37. See [build standards](build-standards.md) for the implemented configuration.
+The scaffold and Room/KSP pins are verified. The Lua pin is a proposal for Stage 08. Keep the target at API 37. See [build standards](build-standards.md) for the implemented configuration.
 
 | Use | Proposed pin |
 | --- | --- |
@@ -29,7 +29,7 @@ Stage 01 pins are verified in the scaffold. Room, KSP and Lua pins are proposals
 | Java | JBR 25.0.4.1 to run Gradle, with Java and Kotlin bytecode targets set to 17. |
 | Kotlin and Compose | AGP built-in Kotlin 2.2.10 and matching `org.jetbrains.kotlin.plugin.compose` 2.2.10. Compose BOM 2025.09.01 for UI, Material 3 and Compose tests. |
 | AndroidX and coroutines | Activity Compose 1.11.0, Lifecycle 2.9.4, Coroutines 1.10.2 for Android and test. Introduce libraries as a stage needs them. |
-| Persistence (Stage 02) | Room runtime, compiler, testing and Gradle plugin 2.8.4 with KSP 2.3.6 (KSP2). Verify generated code, schema export and migrations at that stage. |
+| Persistence | Room runtime, compiler, testing and Gradle plugin 2.8.4 with KSP 2.3.6 (KSP2). Generated code and version 1 export verified on the Pixel. |
 | Tests | JUnit 4.13.2, AndroidX Test Runner 1.7.0, AndroidX Test Ext JUnit 1.3.0 and Espresso Core 3.7.0. |
 | Native | NDK `30.0.16248370`, CMake 3.28.3 and Ninja 1.11.1, for `arm64-v8a` and `x86_64`. Find CMake on PATH or use an untracked local `cmake.dir` override. Check ELF load segment alignment and APK alignment (`zipalign -c -P 16 -v 4 <apk>`) for both ABIs. |
 | Embedded Lua (Stage 08) | Upstream Lua 5.4.9, archive SHA-256 `2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6` as published by Lua. Verify the archive and retain the license and provenance when vendoring. |
@@ -52,12 +52,12 @@ ViewModels call use cases. Repositories commit state and durable events before p
 
 ## Implementation stages
 
-Stage 01 is complete. Stages 02–10 are pending. Apply the acceptance checks in the stage prompts and record results before moving on.
+Stages 01–02 are complete. Stages 03–10 are pending. Apply the acceptance checks in the stage prompts and record results before moving on.
 
 | Stage | Deliverable and evidence |
 | --- | --- |
 | 01 Project scaffolding | Complete. Wrapper, Kotlin DSL app, Compose launcher, C99/JNI check and developer docs. Debug and unsigned release built, JVM and lint tasks passed, both ABIs passed packaging checks, and the launcher and JNI smoke test passed on Pixel 8. |
-| 02 Persistence and domain | Room models, schema export and migration policy, clock and repository contracts. Test rollback, uniqueness and retention during definition replacement. Add `docs/database-schema.md`. |
+| 02 Persistence and domain | Complete. Room schema v1, domain and clock contracts, typed settings and atomic state/event writes. The Pixel verified rollback, uniqueness, durable preferences and history retention after snapshot replacement. See [schema](database-schema.md) and [results](testing.md#stage-02-results). |
 | 03 Org and recurrence | Pure parser and recurrence fixtures covering all supported repeaters, malformed input, duplicate IDs and calendar/time edge cases. Check against upstream Org and add `docs/org-format.md`. |
 | 04 Import and reconciliation | SAF setup, cold-start and protected debug ADB import, atomic snapshot replacement and diagnostic UI. Verify failure preservation, unchanged reimports, unauthorized sender rejection and release manifest exclusion. Start `docs/sync-protocol.md` and add synthetic Org examples. |
 | 05 Reminders | Durable queue and alarm reconciliation, notifications, full-screen presentation, delivery and action semantics. Verify permission fallback, queued and overdue handling, and lock-screen/audio behavior. |

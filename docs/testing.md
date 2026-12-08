@@ -49,3 +49,17 @@ Verified on 2026-12-07 with JBR 25.0.4.1, SDK Platform 37.0 and Build Tools 36.0
 The initial instrumentation run failed during Espresso initialization with `NoSuchMethodException: InputManager.getInstance`. The explicit Espresso Core 3.7.0 pin resolved the failure and the same test passed. Reports are under `app/build/reports/androidTests/connected/debug/` and `app/build/reports/lint-results-debug.html`.
 
 The artifacts are `app/build/outputs/apk/debug/app-debug.apk` and `app/build/outputs/apk/release/app-release-unsigned.apk`. Runtime checks on x86_64 and a 16 KiB Android configuration remain pending.
+
+## Stage 02 results
+
+Verified on 2026-12-07 with the pinned tools and the physical Pixel 8 on Android 17, API 37, with 4 KiB pages.
+
+| Command or check | Observed result |
+| --- | --- |
+| `./gradlew --no-daemon --console=plain assembleDebug testDebugUnitTest lintDebug assembleRelease connectedDebugAndroidTest` | Exit 0. Debug and unsigned release APKs built. Six JVM tests and eight Pixel instrumentation tests passed. Lint had zero errors and twelve available-version warnings for pinned tools and libraries. |
+| Room instrumentation | Covered snapshot round-trip and replacement, preserved history and settings, duplicate import and event rollback, one running session under concurrent writes, invocation deduplication, file-backed settings reopen and opening the exported v1 schema. The launcher/JNI smoke test also passed. |
+| `apksigner verify app/build/outputs/apk/debug/app-debug.apk` and `zipalign -c -P 16 -v 4 app/build/outputs/apk/debug/app-debug.apk` | Debug signature and 16 KiB ZIP alignment passed for both packaged native libraries. |
+
+The first device run after the tests compiled passed seven tests and failed the exported-schema test with a serialization `AbstractMethodError`. Aligning the app's serialization core with Room's schema reader at 1.8.1 resolved the failure. No prior database version exists for an upgrade-path test. See the [migration policy](database-schema.md#ownership-and-versioning).
+
+The artifacts and report paths are the same as in Stage 01. The test APK includes the version 1 schema asset. Runtime checks on x86_64 and a 16 KiB device remain pending.

@@ -10,6 +10,12 @@ The single `:app` module uses `com.minimumviablegrind.millstone` as its namespac
 
 The launcher begins in `Checking`, moves to `Ready` when the returned version matches, and moves to `Unavailable` on a linking failure or unexpected version. The ViewModel survives activity recreation. Native loading and execution happen off the main thread. A JVM fake can provide completion or failure without loading the shared library.
 
+## Stage 02 persistence
+
+`domain` owns data models and repository interfaces. `data` implements them with Room, and `clock.AndroidMillstoneClock` supplies wall and monotonic readings, the local zone and an optional Android boot count. The composition root supplies both lazily. The launcher continues to use only the native smoke check.
+
+The persistence layer keeps snapshot definitions apart from local task state and uses an append-only event ledger. Both runtime and import mutations can write state and events in one transaction. Callers receive durable records after commit. See [database ownership, constraints and migration policy](database-schema.md).
+
 ## Later stage boundaries
 
-The [master specification](millstone-android-master-prompt.md) governs interfaces and behavior. Compose screens will call domain use cases through their ViewModels. Repositories will own Room transactions, commit state changes and durable events together, then dispatch after commit. SAF, alarms, and device observation will live behind platform adapters. Embedded Lua will run on its own thread-confined serial execution context through a narrow JNI bridge. The smoke adapter is stateless and its serial IO lane does not provide thread affinity.
+The [master specification](millstone-android-master-prompt.md) governs interfaces and behavior. Compose screens will call domain use cases through their ViewModels. The dispatcher will consume committed records. SAF, alarms, and device observation will live behind platform adapters. Embedded Lua will run on its own thread-confined serial execution context through a narrow JNI bridge. The smoke adapter is stateless and its serial IO lane does not provide thread affinity.

@@ -12,6 +12,7 @@
 - See [build standards](docs/build-standards.md) for the current pins, JNI and Logcat conventions. Use the [README](README.md) for local setup and [test instructions](docs/testing.md) for platform checks.
 - Use Kotlin, Compose, MVVM, Coroutines and Flow, and manual injection from one application composition root. Keep file I/O, database work and JNI off the UI thread. Keep parsing and domain rules independent of Android and Room.
 - Use Room for durable app state. Export schemas and write migrations. Commit state changes with their durable events, then dispatch after commit. Preserve history and other local state across imported definition replacement.
+- Follow the [schema and transaction policy](docs/database-schema.md). Keep Room's generated versioned exports in `app/schemas/`.
 - Build project-owned C99 with NDK Clang and CMake. Use a narrow JNI boundary, serial native execution, and strict warnings on project-owned C. Verify native alignment. Vendor only the pinned, checksum-verified upstream Lua source and license in Stage 08.
 
 ## Verification

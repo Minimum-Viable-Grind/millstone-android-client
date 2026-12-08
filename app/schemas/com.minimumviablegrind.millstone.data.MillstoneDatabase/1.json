@@ -1,0 +1,1330 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "aa6528744105e5a45e297b3bbb5d7295",
+    "entities": [
+      {
+        "tableName": "imported_sources",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`filename` TEXT NOT NULL, `fingerprint` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, PRIMARY KEY(`filename`))",
+        "fields": [
+          {
+            "fieldPath": "value.filename",
+            "columnName": "filename",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.fingerprint",
+            "columnName": "fingerprint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.sizeBytes",
+            "columnName": "sizeBytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "filename"
+          ]
+        }
+      },
+      {
+        "tableName": "imported_entries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sourceFilename` TEXT NOT NULL, `line` INTEGER NOT NULL, `level` INTEGER NOT NULL, `parentLine` INTEGER, `headingPath` TEXT NOT NULL, `title` TEXT NOT NULL, `taskId` TEXT, `todo` TEXT, `description` TEXT NOT NULL, `schedule` TEXT, `reminderEnabled` INTEGER NOT NULL, `reminder` TEXT NOT NULL, `scriptFilename` TEXT, `expectedDuration` TEXT, `enabled` INTEGER NOT NULL, `rawProperties` TEXT NOT NULL, PRIMARY KEY(`sourceFilename`, `line`), FOREIGN KEY(`sourceFilename`) REFERENCES `imported_sources`(`filename`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "value.sourceFilename",
+            "columnName": "sourceFilename",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.line",
+            "columnName": "line",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.level",
+            "columnName": "level",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.parentLine",
+            "columnName": "parentLine",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.headingPath",
+            "columnName": "headingPath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.taskId",
+            "columnName": "taskId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.todo",
+            "columnName": "todo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.description",
+            "columnName": "description",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.schedule",
+            "columnName": "schedule",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.reminderEnabled",
+            "columnName": "reminderEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.reminder",
+            "columnName": "reminder",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.scriptFilename",
+            "columnName": "scriptFilename",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.expectedDuration",
+            "columnName": "expectedDuration",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.rawProperties",
+            "columnName": "rawProperties",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sourceFilename",
+            "line"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_imported_entries_taskId",
+            "unique": true,
+            "columnNames": [
+              "taskId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_imported_entries_taskId` ON `${TABLE_NAME}` (`taskId`)"
+          },
+          {
+            "name": "index_imported_entries_scriptFilename",
+            "unique": false,
+            "columnNames": [
+              "scriptFilename"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_imported_entries_scriptFilename` ON `${TABLE_NAME}` (`scriptFilename`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "imported_sources",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sourceFilename"
+            ],
+            "referencedColumns": [
+              "filename"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "imported_scripts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`filename` TEXT NOT NULL, `fingerprint` TEXT, `sizeBytes` INTEGER, `diagnostic` TEXT, PRIMARY KEY(`filename`))",
+        "fields": [
+          {
+            "fieldPath": "value.filename",
+            "columnName": "filename",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.fingerprint",
+            "columnName": "fingerprint",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.sizeBytes",
+            "columnName": "sizeBytes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.diagnostic",
+            "columnName": "diagnostic",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "filename"
+          ]
+        }
+      },
+      {
+        "tableName": "import_runs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `trigger` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `status` TEXT NOT NULL, `finishedAt` INTEGER, `sourceCount` INTEGER NOT NULL, `entryCount` INTEGER NOT NULL, `scriptCount` INTEGER NOT NULL, `errorCount` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "value.id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.trigger",
+            "columnName": "trigger",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.startedAt",
+            "columnName": "startedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.finishedAt",
+            "columnName": "finishedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.sourceCount",
+            "columnName": "sourceCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.entryCount",
+            "columnName": "entryCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.scriptCount",
+            "columnName": "scriptCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.errorCount",
+            "columnName": "errorCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_import_runs_startedAt_id",
+            "unique": false,
+            "columnNames": [
+              "startedAt",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_import_runs_startedAt_id` ON `${TABLE_NAME}` (`startedAt`, `id`)"
+          }
+        ]
+      },
+      {
+        "tableName": "import_diagnostics",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`importId` TEXT NOT NULL, `position` INTEGER NOT NULL, `severity` TEXT NOT NULL, `code` TEXT NOT NULL, `message` TEXT NOT NULL, `filename` TEXT, `line` INTEGER, PRIMARY KEY(`importId`, `position`), FOREIGN KEY(`importId`) REFERENCES `import_runs`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "importId",
+            "columnName": "importId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.severity",
+            "columnName": "severity",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.code",
+            "columnName": "code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.message",
+            "columnName": "message",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.filename",
+            "columnName": "filename",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.line",
+            "columnName": "line",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "importId",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "import_runs",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "importId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "occurrences",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`identityStamp` TEXT NOT NULL, `openTaskId` TEXT, `id` TEXT NOT NULL, `taskId` TEXT NOT NULL, `title` TEXT NOT NULL, `originalScheduledLocal` TEXT, `scheduledAt` INTEGER, `status` TEXT NOT NULL, `completedAt` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "identityStamp",
+            "columnName": "identityStamp",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openTaskId",
+            "columnName": "openTaskId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.taskId",
+            "columnName": "taskId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.originalScheduledLocal",
+            "columnName": "originalScheduledLocal",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.scheduledAt",
+            "columnName": "scheduledAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.completedAt",
+            "columnName": "completedAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_occurrences_taskId_identityStamp",
+            "unique": true,
+            "columnNames": [
+              "taskId",
+              "identityStamp"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_occurrences_taskId_identityStamp` ON `${TABLE_NAME}` (`taskId`, `identityStamp`)"
+          },
+          {
+            "name": "index_occurrences_openTaskId",
+            "unique": true,
+            "columnNames": [
+              "openTaskId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_occurrences_openTaskId` ON `${TABLE_NAME}` (`openTaskId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "recurrence_cursors",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`taskId` TEXT NOT NULL, `importedSchedule` TEXT NOT NULL, `currentOccurrenceId` TEXT NOT NULL, PRIMARY KEY(`taskId`), FOREIGN KEY(`currentOccurrenceId`) REFERENCES `occurrences`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "value.taskId",
+            "columnName": "taskId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.importedSchedule",
+            "columnName": "importedSchedule",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.currentOccurrenceId",
+            "columnName": "currentOccurrenceId",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "taskId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_recurrence_cursors_currentOccurrenceId",
+            "unique": false,
+            "columnNames": [
+              "currentOccurrenceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_recurrence_cursors_currentOccurrenceId` ON `${TABLE_NAME}` (`currentOccurrenceId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "occurrences",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "currentOccurrenceId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "reminder_instances",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `occurrenceId` TEXT, `title` TEXT NOT NULL, `originalDueAt` INTEGER NOT NULL, `dueAt` INTEGER NOT NULL, `options` TEXT NOT NULL, `status` TEXT NOT NULL, `attempt` INTEGER NOT NULL, `triggeredAt` INTEGER, `presentedAt` INTEGER, `timeoutAt` INTEGER, `resolvedAt` INTEGER, `scriptFilename` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`occurrenceId`) REFERENCES `occurrences`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "value.id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.occurrenceId",
+            "columnName": "occurrenceId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.originalDueAt",
+            "columnName": "originalDueAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.dueAt",
+            "columnName": "dueAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.options",
+            "columnName": "options",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.attempt",
+            "columnName": "attempt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.triggeredAt",
+            "columnName": "triggeredAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.presentedAt",
+            "columnName": "presentedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.timeoutAt",
+            "columnName": "timeoutAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.resolvedAt",
+            "columnName": "resolvedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.scriptFilename",
+            "columnName": "scriptFilename",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_reminder_instances_occurrenceId",
+            "unique": true,
+            "columnNames": [
+              "occurrenceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_reminder_instances_occurrenceId` ON `${TABLE_NAME}` (`occurrenceId`)"
+          },
+          {
+            "name": "index_reminder_instances_status_dueAt_id",
+            "unique": false,
+            "columnNames": [
+              "status",
+              "dueAt",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_reminder_instances_status_dueAt_id` ON `${TABLE_NAME}` (`status`, `dueAt`, `id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "occurrences",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "occurrenceId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "desired_alarms",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `targetId` TEXT NOT NULL, `dueAt` INTEGER, `generation` INTEGER NOT NULL, `appliedGeneration` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "value.id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.targetId",
+            "columnName": "targetId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.dueAt",
+            "columnName": "dueAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.generation",
+            "columnName": "generation",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.appliedGeneration",
+            "columnName": "appliedGeneration",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_desired_alarms_kind_targetId",
+            "unique": true,
+            "columnNames": [
+              "kind",
+              "targetId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_desired_alarms_kind_targetId` ON `${TABLE_NAME}` (`kind`, `targetId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "task_sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`runningSlot` INTEGER, `activeOccurrenceId` TEXT, `id` TEXT NOT NULL, `occurrenceId` TEXT NOT NULL, `taskId` TEXT NOT NULL, `title` TEXT NOT NULL, `expectedDuration` TEXT, `startedAt` INTEGER NOT NULL, `status` TEXT NOT NULL, `endedAt` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`occurrenceId`) REFERENCES `occurrences`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "runningSlot",
+            "columnName": "runningSlot",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "activeOccurrenceId",
+            "columnName": "activeOccurrenceId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.occurrenceId",
+            "columnName": "occurrenceId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.taskId",
+            "columnName": "taskId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.expectedDuration",
+            "columnName": "expectedDuration",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.startedAt",
+            "columnName": "startedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.endedAt",
+            "columnName": "endedAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_task_sessions_occurrenceId_startedAt_id",
+            "unique": false,
+            "columnNames": [
+              "occurrenceId",
+              "startedAt",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_task_sessions_occurrenceId_startedAt_id` ON `${TABLE_NAME}` (`occurrenceId`, `startedAt`, `id`)"
+          },
+          {
+            "name": "index_task_sessions_runningSlot",
+            "unique": true,
+            "columnNames": [
+              "runningSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_task_sessions_runningSlot` ON `${TABLE_NAME}` (`runningSlot`)"
+          },
+          {
+            "name": "index_task_sessions_activeOccurrenceId",
+            "unique": true,
+            "columnNames": [
+              "activeOccurrenceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_task_sessions_activeOccurrenceId` ON `${TABLE_NAME}` (`activeOccurrenceId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "occurrences",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "occurrenceId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "session_intervals",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`openSessionId` TEXT, `id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `startElapsedRealtimeMillis` INTEGER NOT NULL, `startBootCount` INTEGER, `endedAt` INTEGER, `elapsedMillis` INTEGER, `estimated` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`sessionId`) REFERENCES `task_sessions`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "openSessionId",
+            "columnName": "openSessionId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.sessionId",
+            "columnName": "sessionId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.startedAt",
+            "columnName": "startedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.startElapsedRealtimeMillis",
+            "columnName": "startElapsedRealtimeMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.startBootCount",
+            "columnName": "startBootCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.endedAt",
+            "columnName": "endedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.elapsedMillis",
+            "columnName": "elapsedMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.estimated",
+            "columnName": "estimated",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_session_intervals_sessionId_startedAt_id",
+            "unique": false,
+            "columnNames": [
+              "sessionId",
+              "startedAt",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_session_intervals_sessionId_startedAt_id` ON `${TABLE_NAME}` (`sessionId`, `startedAt`, `id`)"
+          },
+          {
+            "name": "index_session_intervals_openSessionId",
+            "unique": true,
+            "columnNames": [
+              "openSessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_session_intervals_openSessionId` ON `${TABLE_NAME}` (`openSessionId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "task_sessions",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "script_invocations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scheduledSlot` INTEGER, `unscheduledSlot` INTEGER, `id` TEXT NOT NULL, `scriptFilename` TEXT NOT NULL, `scriptFingerprint` TEXT NOT NULL, `kind` TEXT NOT NULL, `taskId` TEXT, `occurrenceId` TEXT, `entryFingerprint` TEXT, `triggeringEventId` TEXT, `startedAt` INTEGER NOT NULL, `status` TEXT NOT NULL, `finishedAt` INTEGER, `failure` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "scheduledSlot",
+            "columnName": "scheduledSlot",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "unscheduledSlot",
+            "columnName": "unscheduledSlot",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.scriptFilename",
+            "columnName": "scriptFilename",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.scriptFingerprint",
+            "columnName": "scriptFingerprint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.taskId",
+            "columnName": "taskId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.occurrenceId",
+            "columnName": "occurrenceId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.entryFingerprint",
+            "columnName": "entryFingerprint",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.triggeringEventId",
+            "columnName": "triggeringEventId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value.startedAt",
+            "columnName": "startedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.finishedAt",
+            "columnName": "finishedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value.failure",
+            "columnName": "failure",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_script_invocations_occurrenceId_scheduledSlot",
+            "unique": true,
+            "columnNames": [
+              "occurrenceId",
+              "scheduledSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_script_invocations_occurrenceId_scheduledSlot` ON `${TABLE_NAME}` (`occurrenceId`, `scheduledSlot`)"
+          },
+          {
+            "name": "index_script_invocations_taskId_entryFingerprint_scriptFingerprint_unscheduledSlot",
+            "unique": true,
+            "columnNames": [
+              "taskId",
+              "entryFingerprint",
+              "scriptFingerprint",
+              "unscheduledSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_script_invocations_taskId_entryFingerprint_scriptFingerprint_unscheduledSlot` ON `${TABLE_NAME}` (`taskId`, `entryFingerprint`, `scriptFingerprint`, `unscheduledSlot`)"
+          },
+          {
+            "name": "index_script_invocations_scriptFilename_startedAt_id",
+            "unique": false,
+            "columnNames": [
+              "scriptFilename",
+              "startedAt",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_script_invocations_scriptFilename_startedAt_id` ON `${TABLE_NAME}` (`scriptFilename`, `startedAt`, `id`)"
+          }
+        ]
+      },
+      {
+        "tableName": "script_subscriptions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scriptFilename` TEXT NOT NULL, `scriptFingerprint` TEXT NOT NULL, `eventType` TEXT NOT NULL, PRIMARY KEY(`scriptFilename`, `eventType`))",
+        "fields": [
+          {
+            "fieldPath": "value.scriptFilename",
+            "columnName": "scriptFilename",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.scriptFingerprint",
+            "columnName": "scriptFingerprint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.eventType",
+            "columnName": "eventType",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scriptFilename",
+            "eventType"
+          ]
+        }
+      },
+      {
+        "tableName": "app_settings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`deviceId` TEXT NOT NULL, `storageTreeUri` TEXT, `automationEnabled` INTEGER NOT NULL, `slot` INTEGER NOT NULL, `export_task` INTEGER NOT NULL, `export_reminder` INTEGER NOT NULL, `export_script` INTEGER NOT NULL, `export_sync` INTEGER NOT NULL, `export_app` INTEGER NOT NULL, `export_device` INTEGER NOT NULL, PRIMARY KEY(`slot`))",
+        "fields": [
+          {
+            "fieldPath": "deviceId",
+            "columnName": "deviceId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "storageTreeUri",
+            "columnName": "storageTreeUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "automationEnabled",
+            "columnName": "automationEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot",
+            "columnName": "slot",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "export.task",
+            "columnName": "export_task",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "export.reminder",
+            "columnName": "export_reminder",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "export.script",
+            "columnName": "export_script",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "export.sync",
+            "columnName": "export_sync",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "export.app",
+            "columnName": "export_app",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "export.device",
+            "columnName": "export_device",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "slot"
+          ]
+        }
+      },
+      {
+        "tableName": "event_ledger",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`eventId` TEXT NOT NULL, `deviceId` TEXT NOT NULL, `type` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `exportDate` TEXT NOT NULL, `payloadJson` TEXT NOT NULL, `schemaVersion` INTEGER NOT NULL, `sequence` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `correlation_taskId` TEXT, `correlation_occurrenceId` TEXT, `correlation_sessionId` TEXT, `correlation_reminderId` TEXT, `correlation_importId` TEXT, `correlation_invocationId` TEXT, `correlation_scriptFilename` TEXT, `correlation_originEventId` TEXT, `correlation_causalDepth` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "eventId",
+            "columnName": "eventId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceId",
+            "columnName": "deviceId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exportDate",
+            "columnName": "exportDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payloadJson",
+            "columnName": "payloadJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "schemaVersion",
+            "columnName": "schemaVersion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sequence",
+            "columnName": "sequence",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "correlation.taskId",
+            "columnName": "correlation_taskId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "correlation.occurrenceId",
+            "columnName": "correlation_occurrenceId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "correlation.sessionId",
+            "columnName": "correlation_sessionId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "correlation.reminderId",
+            "columnName": "correlation_reminderId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "correlation.importId",
+            "columnName": "correlation_importId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "correlation.invocationId",
+            "columnName": "correlation_invocationId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "correlation.scriptFilename",
+            "columnName": "correlation_scriptFilename",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "correlation.originEventId",
+            "columnName": "correlation_originEventId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "correlation.causalDepth",
+            "columnName": "correlation_causalDepth",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "sequence"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_event_ledger_eventId",
+            "unique": true,
+            "columnNames": [
+              "eventId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_event_ledger_eventId` ON `${TABLE_NAME}` (`eventId`)"
+          },
+          {
+            "name": "index_event_ledger_exportDate_sequence",
+            "unique": false,
+            "columnNames": [
+              "exportDate",
+              "sequence"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_event_ledger_exportDate_sequence` ON `${TABLE_NAME}` (`exportDate`, `sequence`)"
+          },
+          {
+            "name": "index_event_ledger_correlation_taskId_sequence",
+            "unique": false,
+            "columnNames": [
+              "correlation_taskId",
+              "sequence"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_event_ledger_correlation_taskId_sequence` ON `${TABLE_NAME}` (`correlation_taskId`, `sequence`)"
+          }
+        ]
+      },
+      {
+        "tableName": "export_checkpoints",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`date` TEXT NOT NULL, `scannedThroughSequence` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `lastFailure` TEXT, PRIMARY KEY(`date`))",
+        "fields": [
+          {
+            "fieldPath": "value.date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.scannedThroughSequence",
+            "columnName": "scannedThroughSequence",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value.lastFailure",
+            "columnName": "lastFailure",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "date"
+          ]
+        }
+      },
+      {
+        "tableName": "script_preferences",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`filename` TEXT NOT NULL, `enabled` INTEGER NOT NULL, PRIMARY KEY(`filename`))",
+        "fields": [
+          {
+            "fieldPath": "filename",
+            "columnName": "filename",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "filename"
+          ]
+        }
+      },
+      {
+        "tableName": "script_storage",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`filename` TEXT NOT NULL, `key` TEXT NOT NULL, `valueJson` TEXT NOT NULL, PRIMARY KEY(`filename`, `key`))",
+        "fields": [
+          {
+            "fieldPath": "filename",
+            "columnName": "filename",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valueJson",
+            "columnName": "valueJson",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "filename",
+            "key"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'aa6528744105e5a45e297b3bbb5d7295')"
+    ]
+  }
+}
