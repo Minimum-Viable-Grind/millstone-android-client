@@ -1,2 +1,25 @@
-# millstone-android-client
-Android client for the Millstone application
+# Millstone Android
+
+Millstone is an Android client for task reminders, time tracking and local automation. The Stage 01 build opens a Compose launcher and displays the result of a C99/JNI smoke check.
+
+## Build and run
+
+Use a full JDK 25 (verified baseline JetBrains Runtime 25.0.4.1), Android SDK Platform 37.0, SDK Build Tools 36.0.0, NDK 30.0.16248370, CMake 3.28.3 and Ninja 1.11.1. The wrapper downloads Gradle 9.4.1. See [build standards](docs/build-standards.md) for plugin and library pins.
+
+Set `JAVA_HOME` to the JDK and `ANDROID_HOME` to the SDK. Put CMake and Ninja on `PATH`. If needed, set `cmake.dir` in an untracked `local.properties` file.
+
+```sh
+./gradlew assembleDebug testDebugUnitTest lintDebug
+```
+
+The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. It supports `arm64-v8a` and `x86_64` devices on Android 14 or later. Use an authorized API 37 device for target-platform verification.
+
+```sh
+adb devices -l
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -W -n com.minimumviablegrind.millstone/.ui.MainActivity
+```
+
+The launcher should show **Native library ready**. If it shows **Native library unavailable**, inspect `adb logcat -d -s MillstoneNative`. Use `adb -s SERIAL` when multiple devices are connected.
+
+Stage 01 requires no first-run storage grant or Android runtime permissions. The directory picker and ADB import workflow belong to Stage 04. See the [roadmap](docs/roadmap.md), [architecture](docs/architecture.md) and [test instructions](docs/testing.md).

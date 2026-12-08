@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Millstone</string>
+    <string name="native_check_running">Checking native library…</string>
+    <string name="native_check_ready">Native library ready</string>
+    <string name="native_check_unavailable">Native library unavailable</string>
+</resources>
