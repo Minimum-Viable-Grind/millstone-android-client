@@ -42,6 +42,20 @@ The receiver releases its broadcast token after eight seconds at most. The proce
 - Missing or unreadable roots, incomplete listings, file read failures, changed transfer metadata and invalid UTF-8 fail an import and preserve the last good snapshot. A complete, empty inbox deliberately clears imported definitions. A stable, syntactically valid partial transfer can look like an intentional snapshot, so the desktop should finish transfers before requesting import.
 - Invalid headings and duplicate IDs produce file/line diagnostics while valid headings are imported. A missing sound falls back to the default and adds a warning. A missing script adds an error and suppresses script scheduling while retaining a valid reminder. Lua source files are fingerprinted as bytes. Script execution belongs to Stage 08.
 - Snapshot replacement and local reconciliation share the completion transaction. Unchanged schedules preserve local advancement and existing reminder attempts. Desktop schedule edits select the new logical occurrence. An exact match to a completed occurrence preserves its completed state.
-- Removing or disabling a task archives its open occurrence, preserves sessions and history, and records cancellation for pending reminders and desired alarms. Re-enabling a cancelled reminder for an open occurrence starts a new attempt. Stale script subscriptions are removed. The [alarm engine](reminders.md) applies desired schedule and cancellation records after the import commits. Committed event and script data provide the inputs for later export and automation.
+- Removing or disabling a task archives its open occurrence, preserves sessions and history, and records cancellation for pending reminders and desired alarms. Re-enabling a cancelled reminder for an open occurrence starts a new attempt. Stale script subscriptions are removed. The [alarm engine](reminders.md) applies desired schedule and cancellation records after the import commits.
 
-Source files, prior outbox files, local sessions and history, user settings and script storage remain under their respective owners. Stage 07 adds JSONL export and the desktop pull instructions.
+Source files, prior outbox files, local sessions and history, user settings and script storage remain under their respective owners.
+
+## Outbox pull
+
+The **Synchronization** tab displays outbox progress and storage errors. Millstone retries automatically at process startup, on committed events, when selecting a folder, and when returning to the launcher. Use **Retry export** for a storage issue that clears while the app is already open. Logs use the event's local capture date. Category switches under **Export new events** in Settings govern eligibility at capture. See the [event schema](event-schema.md).
+
+For a local shared root at `/sdcard/Millstone`, pull one day into a desktop staging directory. Substitute the phone's local date and the selected path.
+
+```sh
+adb pull /sdcard/Millstone/outbox/2026-12-07.jsonl ./2026-12-07.jsonl
+```
+
+Copy the current day's log as often as needed and leave the source file in place while it can receive writes. Process only complete LF-terminated lines. If a copy ends in an incomplete line, read the file again later. Keep a durable set of imported `event_id` values and deduplicate across every pull, including retries of a batch already written to the phone. Filename, byte offset and timestamp alone are insufficient for deduplication. Archive or remove a closed-day file only after ingest and successful export. Millstone leaves archived dates alone unless there are eligible pending records for that date.
+
+Use a provider that preserves exact filenames and supplies a seekable, synchronizable read/write descriptor. The local Android Files provider is the primary target. A pipe-only provider or rejected seek/write leaves the export pending with an issue code. During append, a desktop reader can observe a partial last line. File sync and the Room checkpoint are separate, and provider-specific persistence beyond the descriptor remains subject to the provider. A folder change directs eligible unexported records to the new root. Previously checkpointed records stay in the old location. [Android file descriptor modes](https://developer.android.com/reference/android/content/ContentResolver#openFileDescriptor(android.net.Uri,%20java.lang.String))

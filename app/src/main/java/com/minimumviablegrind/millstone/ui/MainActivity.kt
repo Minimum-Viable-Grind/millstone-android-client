@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
                     LauncherScreen(
                         nativeState, root, status, selecting, selectionIssue, reminders,
                         page, { page = it }, taskBoard, tasks?.isFailure == true, now, busy, failed,
-                        taskViewModel, action, ::chooseRoot, ::openPermission,
+                        taskViewModel, syncViewModel, action, ::chooseRoot, ::openPermission,
                     )
                 } else {
                     ReminderPanel(
@@ -226,6 +226,7 @@ private fun LauncherScreen(
     busy: Boolean,
     actionFailed: Boolean,
     taskViewModel: TaskViewModel,
+    syncViewModel: SyncViewModel,
     onTask: (TaskAction) -> Unit,
     onChooseRoot: () -> Unit,
     onPermission: (ReminderPermission) -> Unit,
@@ -263,13 +264,14 @@ private fun LauncherScreen(
                             if (isSelecting) Text(stringResource(R.string.storage_saving))
                             if (selectionIssue != null) Text(selectionIssue, color = MaterialTheme.colorScheme.error)
                         }
+                        item { ExportSettings(syncViewModel) }
                         item { ReminderPermissionSettings(reminders, onPermission) }
                     }
                 }
                 LauncherPage.Dashboard -> ReminderDashboard(
                     reminders, tasks?.live?.firstOrNull { it.session.status == SessionStatus.Running }, now,
                 )
-                LauncherPage.Sync -> SyncScreen(root, sync, status)
+                LauncherPage.Sync -> SyncScreen(root, sync, status, syncViewModel)
                 LauncherPage.History -> TaskHistoryScreen(taskViewModel)
                 LauncherPage.Agenda, LauncherPage.Active -> when {
                     tasks == null -> Text(stringResource(if (loadFailed) R.string.task_load_failed else R.string.task_loading))
@@ -295,12 +297,13 @@ private fun RootSummary(root: RootStatus) {
 }
 
 @Composable
-private fun SyncScreen(root: RootStatus, sync: SyncStatus, nativeStatus: Int) {
+private fun SyncScreen(root: RootStatus, sync: SyncStatus, nativeStatus: Int, viewModel: SyncViewModel) {
     LazyColumn(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             RootSummary(root)
             Text(stringResource(nativeStatus), style = MaterialTheme.typography.bodySmall)
         }
+        item { OutboxSummary(viewModel) }
         item {
             Text(stringResource(R.string.sync_latest), style = MaterialTheme.typography.titleLarge)
             val run = sync.run

@@ -10,6 +10,7 @@ import com.minimumviablegrind.millstone.data.RoomPersistence
 import com.minimumviablegrind.millstone.domain.AlarmKind
 import com.minimumviablegrind.millstone.domain.ClockReading
 import com.minimumviablegrind.millstone.domain.EventCorrelation
+import com.minimumviablegrind.millstone.domain.EventPayload
 import com.minimumviablegrind.millstone.domain.EventType
 import com.minimumviablegrind.millstone.domain.ImportRun
 import com.minimumviablegrind.millstone.domain.ImportStatus
@@ -178,7 +179,7 @@ class ImportCoordinatorTest {
         store.updateSettings { it.copy(storageTreeUri = TREE) }
         val interrupted = ImportRun(UUID.randomUUID(), ImportTrigger.Startup, instant.minusSeconds(10))
         store.beginImport(interrupted, NewEvent.capture(
-            UUID.randomUUID(), EventType.SyncStarted, reading, EventCorrelation(importId = interrupted.id),
+            UUID.randomUUID(), EventPayload.Sync(interrupted), reading, EventCorrelation(importId = interrupted.id),
         ))
         val reached = CompletableDeferred<Unit>()
         val proceed = CompletableDeferred<Unit>()

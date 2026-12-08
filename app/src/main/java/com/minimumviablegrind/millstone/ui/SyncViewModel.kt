@@ -3,9 +3,11 @@ package com.minimumviablegrind.millstone.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.minimumviablegrind.millstone.domain.ImportDiagnostic
+import com.minimumviablegrind.millstone.domain.EventCategory
 import com.minimumviablegrind.millstone.domain.ImportRepository
 import com.minimumviablegrind.millstone.domain.ImportRun
 import com.minimumviablegrind.millstone.domain.SettingsRepository
+import com.minimumviablegrind.millstone.events.OutboxExporter
 import com.minimumviablegrind.millstone.sync.ImportCoordinator
 import com.minimumviablegrind.millstone.sync.StorageProblem
 import kotlinx.coroutines.CancellationException
@@ -33,8 +35,9 @@ internal data class SyncStatus(
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class SyncViewModel(
     private val coordinator: ImportCoordinator,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     imports: ImportRepository,
+    private val outbox: OutboxExporter,
     private val processScope: CoroutineScope,
 ) : ViewModel() {
     private val accessRefresh = MutableStateFlow(0)
@@ -42,6 +45,12 @@ internal class SyncViewModel(
     private val selectionIssue = MutableStateFlow<String?>(null)
     val isSelecting = selecting.asStateFlow()
     val folderSelectionIssue = selectionIssue.asStateFlow()
+    private val exportSettingsIssue = MutableStateFlow(false)
+    val exportSettingsFailed = exportSettingsIssue.asStateFlow()
+    val exportStatus = outbox.status
+    val exportPreferences = settings.observeSettings().map { it.preferences.export }.distinctUntilChanged()
+        .catch { exportSettingsIssue.value = true }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val root = combine(
         settings.observeSettings().map { it.preferences.storageTreeUri }.distinctUntilChanged(), accessRefresh,
@@ -57,6 +66,22 @@ internal class SyncViewModel(
 
     fun refreshRoot() {
         accessRefresh.update { it + 1 }
+        outbox.request()
+    }
+
+    fun retryExport() = outbox.request()
+
+    fun setExportCategory(category: EventCategory, enabled: Boolean) {
+        processScope.launch {
+            exportSettingsIssue.value = false
+            try {
+                settings.updateSettings { it.copy(export = it.export.withEnabled(category, enabled)) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                exportSettingsIssue.value = true
+            }
+        }
     }
 
     fun selectRoot(uri: String, readWriteGranted: Boolean) {

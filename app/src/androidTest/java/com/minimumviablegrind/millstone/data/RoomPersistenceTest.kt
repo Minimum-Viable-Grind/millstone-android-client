@@ -11,6 +11,7 @@ import com.minimumviablegrind.millstone.domain.AlarmKind
 import com.minimumviablegrind.millstone.domain.DesiredAlarm
 import com.minimumviablegrind.millstone.domain.DiagnosticSeverity
 import com.minimumviablegrind.millstone.domain.EventCorrelation
+import com.minimumviablegrind.millstone.domain.EventPayload
 import com.minimumviablegrind.millstone.domain.EventType
 import com.minimumviablegrind.millstone.domain.ExportCheckpoint
 import com.minimumviablegrind.millstone.domain.ImportDiagnostic
@@ -40,6 +41,8 @@ import com.minimumviablegrind.millstone.domain.SessionInterval
 import com.minimumviablegrind.millstone.domain.SessionStatus
 import com.minimumviablegrind.millstone.domain.SubscriptionReplacement
 import com.minimumviablegrind.millstone.domain.TaskSession
+import com.minimumviablegrind.millstone.domain.TaskEventSource
+import com.minimumviablegrind.millstone.events.EventDispatcher
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -48,6 +51,8 @@ import java.util.UUID
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -127,7 +132,7 @@ class RoomPersistenceTest {
         val completed = secondRun.copy(status = ImportStatus.Completed, finishedAt = now.plusSeconds(3))
         val archived = task.copy(status = OccurrenceStatus.Archived)
         store.replaceSnapshot(
-            completed, ImportedSnapshot(), emptyList(), importEvent(completed, EventType.SyncCompleted),
+            completed, ImportedSnapshot(), emptyList(), importEvent(completed),
         ) { previous ->
             assertEquals(seed, previous)
             assertEquals(listOf(task), occurrences(task.taskId))
@@ -172,7 +177,7 @@ class RoomPersistenceTest {
         assertEquals(ImportStatus.Running, store.importRun(second.id)?.status)
         val failure = second.copy(status = ImportStatus.Failed, finishedAt = now.plusSeconds(2), errorCount = 1)
         val diagnostic = ImportDiagnostic(DiagnosticSeverity.Error, "duplicate", "Duplicate task ID", "tasks.org", 3)
-        store.failImport(failure, listOf(diagnostic), importEvent(failure, EventType.SyncFailed))
+        store.failImport(failure, listOf(diagnostic), importEvent(failure))
         assertEquals(original, store.snapshot())
         assertEquals(listOf(diagnostic), store.diagnostics(second.id))
         assertEquals(EventType.SyncFailed, store.eventsAfter(0, 20).last().event.type)
@@ -284,28 +289,77 @@ class RoomPersistenceTest {
     }
 
     @Test
-    fun roomOpensTheExportedVersionOneSchema() = runBlocking {
+    fun migrationPreservesLegacyEventsCheckpointsAndScriptStorage() = runBlocking {
         val filename = "stage02-schema-${UUID.randomUUID()}.db"
+        val oldId = UUID.randomUUID()
+        val pendingId = UUID.randomUUID()
         try {
             schemaHelper.createDatabase(filename, 1).use { exported ->
                 exported.execSQL(
                     "INSERT INTO script_storage (filename, `key`, valueJson) VALUES (?, ?, ?)",
                     arrayOf("morning.lua", "counter", "7"),
                 )
+                for (id in listOf(oldId, pendingId)) {
+                    exported.execSQL(
+                        "INSERT INTO event_ledger (eventId, deviceId, type, timestamp, exportDate, payloadJson, " +
+                            "schemaVersion, correlation_causalDepth) VALUES (?, ?, ?, ?, ?, ?, 1, 0)",
+                        arrayOf<Any>(
+                            id.toString(), deviceId.toString(), EventType.AppStarted.name,
+                            now.toEpochMilli(), day.toString(), "{}",
+                        ),
+                    )
+                }
+                exported.execSQL(
+                    "INSERT INTO export_checkpoints (date, scannedThroughSequence, updatedAt) VALUES (?, 1, ?)",
+                    arrayOf<Any>(day.toString(), now.toEpochMilli()),
+                )
             }
             withFile(filename) { file ->
-                assertEquals("7", RoomPersistence(file).scriptValue("morning.lua", "counter"))
+                val upgraded = RoomPersistence(file)
+                assertEquals("7", upgraded.scriptValue("morning.lua", "counter"))
+                assertEquals(listOf(oldId, pendingId), upgraded.eventsAfter(0, 10).map { it.event.id })
+                assertEquals(deviceId, upgraded.eventsAfter(0, 10).last().deviceId)
+                assertEquals(1L, upgraded.exportCheckpoint(day)?.scannedThroughSequence)
+                assertEquals(pendingId, upgraded.exportBatch(day, 1, 10).single().event.id)
             }
         } finally {
             context.deleteDatabase(filename)
         }
     }
 
+    @Test
+    fun disabledCategoryKeepsHistoryAndIsStillExcludedAfterReenabling() = runBlocking {
+        store.updateSettings { it.copy(export = it.export.copy(task = false)) }
+        val disabled = store.append(event(EventType.TaskStarted))
+        val enabledApp = store.append(event(EventType.AppStarted))
+        store.updateSettings { it.copy(export = it.export.copy(task = true)) }
+        val enabledTask = store.append(event(EventType.TaskPaused))
+        assertEquals(listOf(disabled, enabledApp, enabledTask), store.eventsAfter(0, 10))
+        assertEquals(listOf(enabledApp, enabledTask), store.exportBatch(day, 0, 10))
+        assertEquals(listOf(day), store.pendingExportDates())
+        store.saveExportCheckpoint(ExportCheckpoint(day, enabledTask.sequence, now))
+        assertTrue(store.pendingExportDates().isEmpty())
+    }
+
+    @Test
+    fun dispatcherReadsCommittedBatchesAfterCoalescedWrites() = runBlocking {
+        val duplicate = event(EventType.AppStarted)
+        val baseline = store.append(duplicate)
+        expectConstraint {
+            store.commit { RuntimeUpdate(events = listOf(event(EventType.TaskStarted), duplicate)) }
+        }
+        val committed = store.commit { RuntimeUpdate(events = List(65) { event(EventType.AppStarted) }) }
+        val delivered = EventDispatcher(store).commitsAfter(baseline.sequence).take(2).toList()
+        assertEquals(listOf(64, 1), delivered.map { it.size })
+        assertEquals(committed, delivered.flatten())
+    }
+
     private suspend fun <Result> withFile(
         filename: String,
         block: suspend (MillstoneDatabase) -> Result,
     ): Result {
-        val file = Room.databaseBuilder(context, MillstoneDatabase::class.java, filename).build()
+        val file = Room.databaseBuilder(context, MillstoneDatabase::class.java, filename)
+            .addMigrations(MillstoneDatabase.MIGRATION_1_2).build()
         return try {
             block(file)
         } finally {
@@ -313,14 +367,19 @@ class RoomPersistenceTest {
         }
     }
 
-    private fun event(type: EventType, correlation: EventCorrelation = EventCorrelation()) =
-        NewEvent(UUID.randomUUID(), type, now, day, correlation)
+    private fun event(type: EventType): NewEvent = if (type == EventType.AppStarted) {
+        NewEvent(UUID.randomUUID(), now, day, EventCorrelation(), EventPayload.AppStarted)
+    } else {
+        val correlation = EventCorrelation(taskId = UUID.randomUUID(), occurrenceId = UUID.randomUUID(), sessionId = UUID.randomUUID())
+        NewEvent(UUID.randomUUID(), now, day, correlation, EventPayload.Task(type, "Fixture", TaskEventSource.User))
+    }
 
-    private fun importEvent(run: ImportRun, type: EventType) = event(type, EventCorrelation(importId = run.id))
+    private fun importEvent(run: ImportRun) =
+        NewEvent(UUID.randomUUID(), run.finishedAt ?: run.startedAt, day, EventCorrelation(importId = run.id), EventPayload.Sync(run))
 
     private suspend fun beginImport(startedAt: Instant = now): ImportRun =
         ImportRun(UUID.randomUUID(), ImportTrigger.Startup, startedAt).also {
-            store.beginImport(it, importEvent(it, EventType.SyncStarted))
+            store.beginImport(it, importEvent(it))
         }
 
     private suspend fun completeImport(
@@ -335,7 +394,7 @@ class RoomPersistenceTest {
             entryCount = snapshot.entries.size,
             scriptCount = snapshot.scripts.size,
         )
-        store.replaceSnapshot(completed, snapshot, diagnostics, importEvent(completed, EventType.SyncCompleted))
+        store.replaceSnapshot(completed, snapshot, diagnostics, importEvent(completed))
     }
 
     private fun snapshot(taskId: UUID): ImportedSnapshot = ImportedSnapshot(

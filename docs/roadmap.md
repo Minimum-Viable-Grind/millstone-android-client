@@ -1,6 +1,6 @@
 # Millstone Android roadmap
 
-Bootstrap and Stages 01–06 are complete. Stage 07 awaits an explicit request. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
+Bootstrap and Stages 01–07 are complete. Stage 08 awaits an explicit request. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
 
 ## Bootstrap findings
 
@@ -53,7 +53,7 @@ ViewModels call use cases. Repositories commit state and durable events before p
 
 ## Implementation stages
 
-Stages 01–06 are complete. Stages 07–10 are pending. Apply the acceptance checks in the stage prompts and record results before moving on.
+Stages 01–07 are complete. Stages 08–10 are pending. Apply the acceptance checks in the stage prompts and record results before moving on.
 
 | Stage | Deliverable and evidence |
 | --- | --- |
@@ -63,7 +63,7 @@ Stages 01–06 are complete. Stages 07–10 are pending. Apply the acceptance ch
 | 04 Import and reconciliation | Complete. SAF setup, cold-start and protected ADB import, atomic snapshot replacement and local reconciliation, diagnostics and a sample Org file. Verified on Pixel with release exclusion checked. See [synchronization](sync-protocol.md) and [test results](testing.md#stage-04-results). |
 | 05 Reminders | Complete. Durable queue, snooze and timeout, alarm reconciliation, notifications and Compose presentation. Pixel verified exact delivery, the redacted full-screen surface and permission fallback posting. See [reminders](reminders.md) and [test results](testing.md#stage-05-results). |
 | 06 Task execution | Complete. Durable task actions, atomic reminder Start and task switching, Agenda, Active task and History. Pixel tests verified recurrence advancement, archived sessions and Room reopen. See [task tracking](task-tracking.md) and [test results](testing.md#stage-06-results). |
-| 07 Events and outbox | Typed dispatch and serialized JSONL export with durable checkpoints and UUID deduplication. Verify retry, partial writes, date rollover and category settings. Add `docs/event-schema.md`, a synthetic JSONL example and pull instructions. |
+| 07 Events and outbox | Complete. Typed event producers, post-commit dispatch, Room migration, category settings and serialized daily export. Pixel tests covered migration and export eligibility. The local SAF provider and repeated ADB pulls verified UTF-8 and torn-tail recovery. See [event schema](event-schema.md), [pull workflow](sync-protocol.md#outbox-pull), and [test results](testing.md#stage-07-results). |
 | 08 Lua runtime | Embed verified Lua with bounded execution, durable invocations and reconstructed subscriptions. Exercise the real JNI runtime, errors, resource limits and reimport/restart. Add `docs/lua-api.md`, examples and third-party notices. |
 | 09 Device automation | Observe supported Android events and complete the device and audio namespaces. Verify home-screen wallpaper, permission failures, lifecycle and background-audio limits. |
 | 10 Release candidate | Audit all master acceptance criteria, complete real screens, verify release manifests, migrations, outbox recovery and alignment, and run authorized end-to-end checks. Record the acceptance matrix, test evidence, APK path and outstanding manual checks. |

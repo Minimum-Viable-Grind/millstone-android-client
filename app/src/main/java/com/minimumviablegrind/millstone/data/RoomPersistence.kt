@@ -6,6 +6,7 @@ import com.minimumviablegrind.millstone.domain.AppSettings
 import com.minimumviablegrind.millstone.domain.EventRepository
 import com.minimumviablegrind.millstone.domain.EventType
 import com.minimumviablegrind.millstone.domain.ExportCheckpoint
+import com.minimumviablegrind.millstone.domain.ExportLedger
 import com.minimumviablegrind.millstone.domain.ImportDiagnostic
 import com.minimumviablegrind.millstone.domain.ImportRepository
 import com.minimumviablegrind.millstone.domain.ImportRun
@@ -31,14 +32,12 @@ import java.util.UUID
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import org.json.JSONObject
-import org.json.JSONTokener
 
 internal class RoomPersistence(
     private val database: MillstoneDatabase,
     private val newDeviceId: () -> UUID = UUID::randomUUID,
     private val reader: RuntimeReader = RoomRuntimeReader(database.runtime()),
-) : SettingsRepository, ImportRepository, RuntimeRepository, EventRepository, ScriptStorageRepository,
+) : SettingsRepository, ImportRepository, RuntimeRepository, EventRepository, ExportLedger, ScriptStorageRepository,
     RuntimeReader by reader {
     private val imports = database.imports()
     private val runtime = database.runtime()
@@ -242,11 +241,8 @@ internal class RoomPersistence(
         database.withTransaction { writeEvent(event) }
 
     private suspend fun writeEvent(event: NewEvent): RecordedEvent {
-        val payload = JSONTokener(event.payloadJson)
-        require(payload.nextValue() is JSONObject && payload.nextClean() == '\u0000') {
-            "Event payload must be a JSON object"
-        }
-        val row = EventRow.from(event, getOrCreateSettings().deviceId)
+        val settings = getOrCreateSettings()
+        val row = EventRow.from(event, settings.deviceId, settings.preferences.export.isEnabled(event.type.category))
         return row.copy(sequence = ledger.insertEvent(row)).toDomain()
     }
 
@@ -258,8 +254,16 @@ internal class RoomPersistence(
         return rows.map(EventRow::toDomain)
     }
 
+    override fun observeCommittedSequence() = ledger.observeCommittedSequence()
+
     override suspend fun pendingExportDates() = ledger.pendingExportDates()
+
+    override suspend fun exportBatch(date: LocalDate, after: Long, limit: Int) =
+        ledger.exportBatch(date, after, limit).map(EventRow::toDomain)
+
     override suspend fun exportCheckpoint(date: LocalDate) = ledger.exportCheckpoint(date)?.value
+
+    override suspend fun latestSuccessfulExport() = ledger.latestSuccessfulExport()?.value
 
     override suspend fun saveExportCheckpoint(checkpoint: ExportCheckpoint) {
         database.withTransaction {

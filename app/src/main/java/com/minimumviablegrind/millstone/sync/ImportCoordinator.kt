@@ -3,7 +3,7 @@ package com.minimumviablegrind.millstone.sync
 import com.minimumviablegrind.millstone.domain.ClockReading
 import com.minimumviablegrind.millstone.domain.DiagnosticSeverity
 import com.minimumviablegrind.millstone.domain.EventCorrelation
-import com.minimumviablegrind.millstone.domain.EventType
+import com.minimumviablegrind.millstone.domain.EventPayload
 import com.minimumviablegrind.millstone.domain.ImportDiagnostic
 import com.minimumviablegrind.millstone.domain.ImportRepository
 import com.minimumviablegrind.millstone.domain.ImportRun
@@ -13,7 +13,6 @@ import com.minimumviablegrind.millstone.domain.MillstoneClock
 import com.minimumviablegrind.millstone.domain.NewEvent
 import com.minimumviablegrind.millstone.domain.ScriptStorageRepository
 import com.minimumviablegrind.millstone.domain.SettingsRepository
-import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -120,7 +119,7 @@ internal class ImportCoordinator(
     private suspend fun runImport(id: UUID, trigger: ImportTrigger, uri: String?): ImportOutcome {
         val started = clock.read()
         val run = ImportRun(id, trigger, started.instant)
-        imports.beginImport(run, event(run, started, EventType.SyncStarted))
+        imports.beginImport(run, event(run, started))
 
         val read = try {
             if (uri == null) throw StorageProblem("root_required", "Choose the Millstone folder in Settings first")
@@ -148,7 +147,7 @@ internal class ImportCoordinator(
             errorCount = errors,
         )
         try {
-            imports.replaceSnapshot(result, read.snapshot, read.diagnostics, event(result, finished, EventType.SyncCompleted)) {
+            imports.replaceSnapshot(result, read.snapshot, read.diagnostics, event(result, finished)) {
                 prior -> reconciler.plan(
                     this, prior, read.snapshot, finished, settings.settings().preferences.canRunAutomation,
                     scripts::isScriptEnabled,
@@ -171,20 +170,12 @@ internal class ImportCoordinator(
             finishedAt = finished.instant,
             errorCount = diagnostics.count { it.severity == DiagnosticSeverity.Error },
         )
-        imports.failImport(result, diagnostics, event(result, finished, EventType.SyncFailed))
+        imports.failImport(result, diagnostics, event(result, finished, diagnostics.lastOrNull()?.code))
         return ImportOutcome(run.id, result.status, result.errorCount, diagnostics.lastOrNull()?.code)
     }
 
-    private fun event(run: ImportRun, reading: ClockReading, type: EventType): NewEvent {
-        val trigger = run.trigger.name.lowercase(Locale.ROOT)
-        val status = run.status.name.lowercase(Locale.ROOT)
-        val sourceCount = run.sourceCount
-        val entryCount = run.entryCount
-        val scriptCount = run.scriptCount
-        val errorCount = run.errorCount
-        val payload = """{"trigger":"$trigger","status":"$status","source_count":$sourceCount,"entry_count":$entryCount,"script_count":$scriptCount,"error_count":$errorCount}"""
-        return NewEvent.capture(UUID.randomUUID(), type, reading, EventCorrelation(importId = run.id), payload)
-    }
+    private fun event(run: ImportRun, reading: ClockReading, failureCode: String? = null): NewEvent =
+        NewEvent.capture(UUID.randomUUID(), EventPayload.Sync(run, failureCode), reading, EventCorrelation(importId = run.id))
 
     private fun error(code: String, message: String, filename: String? = null) =
         ImportDiagnostic(DiagnosticSeverity.Error, code, message, filename)

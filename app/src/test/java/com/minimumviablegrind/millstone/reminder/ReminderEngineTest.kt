@@ -4,6 +4,8 @@ import com.minimumviablegrind.millstone.domain.AlarmKind
 import com.minimumviablegrind.millstone.domain.ClockReading
 import com.minimumviablegrind.millstone.domain.DesiredAlarm
 import com.minimumviablegrind.millstone.domain.EventType
+import com.minimumviablegrind.millstone.domain.EventEnvelope
+import com.minimumviablegrind.millstone.domain.EventPayload
 import com.minimumviablegrind.millstone.domain.MillstoneClock
 import com.minimumviablegrind.millstone.domain.NewEvent
 import com.minimumviablegrind.millstone.domain.Occurrence
@@ -15,6 +17,7 @@ import com.minimumviablegrind.millstone.domain.ReminderStatus
 import com.minimumviablegrind.millstone.domain.RuntimeReader
 import com.minimumviablegrind.millstone.domain.RuntimeRepository
 import com.minimumviablegrind.millstone.domain.RuntimeUpdate
+import com.minimumviablegrind.millstone.events.EventJson
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
@@ -139,8 +142,8 @@ class ReminderEngineTest {
                 EventType.ReminderAcknowledged),
             runtime.events.map { it.type },
         )
-        assertTrue(runtime.events[1].payloadJson.contains("\"snoozed_until\":\"" + snoozed.dueAt + "\""))
-        assertTrue(runtime.events[2].payloadJson.contains("\"attempt\":2"))
+        assertEquals(snoozed.dueAt, (runtime.events[1].payload as EventPayload.Reminder).snoozedUntil)
+        assertEquals(2, (runtime.events[2].payload as EventPayload.Reminder).attempt)
     }
 
     @Test
@@ -268,7 +271,9 @@ class ReminderEngineTest {
             changes.alarms.forEach { alarms[it.id] = it }
             return changes.events.map {
                 events += it
-                RecordedEvent(events.size.toLong(), deviceId, it)
+                RecordedEvent(events.size.toLong(), deviceId, EventEnvelope(
+                    it.id, it.type, it.timestamp, it.exportDate, it.correlation, EventJson.payload(it), EventJson.SCHEMA_VERSION,
+                ))
             }
         }
         override suspend fun occurrence(id: UUID) = occurrences[id]

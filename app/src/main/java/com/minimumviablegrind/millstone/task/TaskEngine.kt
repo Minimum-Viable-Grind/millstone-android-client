@@ -2,6 +2,7 @@ package com.minimumviablegrind.millstone.task
 
 import com.minimumviablegrind.millstone.domain.ClockReading
 import com.minimumviablegrind.millstone.domain.EventCorrelation
+import com.minimumviablegrind.millstone.domain.EventPayload
 import com.minimumviablegrind.millstone.domain.EventType
 import com.minimumviablegrind.millstone.domain.ImportedEntry
 import com.minimumviablegrind.millstone.domain.MillstoneClock
@@ -15,6 +16,7 @@ import com.minimumviablegrind.millstone.domain.RuntimeUpdate
 import com.minimumviablegrind.millstone.domain.SessionInterval
 import com.minimumviablegrind.millstone.domain.SessionStatus
 import com.minimumviablegrind.millstone.domain.TaskSession
+import com.minimumviablegrind.millstone.domain.TaskEventSource
 import com.minimumviablegrind.millstone.reminder.ReminderAction
 import com.minimumviablegrind.millstone.reminder.ReminderToken
 import com.minimumviablegrind.millstone.reminder.ReminderTransitions
@@ -78,7 +80,7 @@ internal class TaskEngine(
             )
             createdSessions += session
             openInterval(session)
-            event(EventType.TaskStarted, occurrence.taskId, occurrence.id, session.id)
+            event(EventType.TaskStarted, session)
         }
 
         suspend fun startFromReminder(token: ReminderToken) {
@@ -112,7 +114,7 @@ internal class TaskEngine(
         suspend fun stop(sessionId: UUID) {
             val session = state.liveSessions().firstOrNull { it.id == sessionId } ?: return
             end(session, SessionStatus.Stopped)
-            event(EventType.TaskStopped, session.taskId, session.occurrenceId, session.id)
+            event(EventType.TaskStopped, session)
         }
 
         suspend fun complete(occurrenceId: UUID) {
@@ -125,7 +127,10 @@ internal class TaskEngine(
             scheduling = reconciliation.completeOccurrence(
                 state, occurrence, definition(occurrence.taskId), now, isScriptEnabled,
             )
-            event(EventType.TaskCompleted, occurrence.taskId, occurrenceId, session?.id)
+            events += NewEvent.capture(
+                newId(), EventPayload.Task(EventType.TaskCompleted, session?.title ?: occurrence.title, TaskEventSource.User),
+                now, EventCorrelation(taskId = occurrence.taskId, occurrenceId = occurrenceId, sessionId = session?.id),
+            )
         }
 
         private suspend fun pauseRunning(live: List<TaskSession>) {
@@ -135,14 +140,14 @@ internal class TaskEngine(
         private suspend fun pause(session: TaskSession, switched: Boolean) {
             closeInterval(session)
             changedSessions += session.copy(status = SessionStatus.Paused)
-            event(EventType.TaskPaused, session.taskId, session.occurrenceId, session.id, switched)
+            event(EventType.TaskPaused, session, switched)
         }
 
         private suspend fun resume(session: TaskSession, live: List<TaskSession>) {
             pauseRunning(live)
             changedSessions += session.copy(status = SessionStatus.Running)
             openInterval(session)
-            event(EventType.TaskResumed, session.taskId, session.occurrenceId, session.id)
+            event(EventType.TaskResumed, session)
         }
 
         private suspend fun end(session: TaskSession, status: SessionStatus) {
@@ -162,16 +167,18 @@ internal class TaskEngine(
             closedIntervals += open.copy(endedAt = now.instant, elapsedMillis = tracked.millis, estimated = tracked.estimated)
         }
 
-        private fun event(type: EventType, task: UUID, occurrence: UUID, session: UUID?, switched: Boolean = false) {
+        private fun event(type: EventType, session: TaskSession, switched: Boolean = false) {
             val source = when {
-                switched -> "task_switch"
-                reminderId != null -> "reminder"
-                else -> "user"
+                switched -> TaskEventSource.TaskSwitch
+                reminderId != null -> TaskEventSource.Reminder
+                else -> TaskEventSource.User
             }
             events += NewEvent.capture(
-                newId(), type, now,
-                EventCorrelation(taskId = task, occurrenceId = occurrence, sessionId = session, reminderId = reminderId),
-                """{"source":"$source","recorded_at":"${now.instant}"}""",
+                newId(), EventPayload.Task(type, session.title, source), now,
+                EventCorrelation(
+                    taskId = session.taskId, occurrenceId = session.occurrenceId,
+                    sessionId = session.id, reminderId = reminderId,
+                ),
             )
         }
 

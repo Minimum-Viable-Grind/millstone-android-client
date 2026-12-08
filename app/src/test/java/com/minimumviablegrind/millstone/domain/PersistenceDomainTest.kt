@@ -20,7 +20,7 @@ class PersistenceDomainTest {
             Instant.parse("2026-12-08T07:59:00Z"), ZoneId.of("America/Los_Angeles"), 42, 1,
         )
         val clock = MillstoneClock { reading }
-        val event = NewEvent.capture(UUID.randomUUID(), EventType.AppStarted, clock.read())
+        val event = NewEvent.capture(UUID.randomUUID(), EventPayload.AppStarted, clock.read())
 
         assertEquals(reading.instant, event.timestamp)
         assertEquals(LocalDate.of(2026, 12, 7), event.exportDate)

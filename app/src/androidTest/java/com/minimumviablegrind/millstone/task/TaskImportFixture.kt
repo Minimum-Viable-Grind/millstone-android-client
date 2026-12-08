@@ -3,7 +3,7 @@ package com.minimumviablegrind.millstone.task
 import com.minimumviablegrind.millstone.data.RoomPersistence
 import com.minimumviablegrind.millstone.domain.ClockReading
 import com.minimumviablegrind.millstone.domain.EventCorrelation
-import com.minimumviablegrind.millstone.domain.EventType
+import com.minimumviablegrind.millstone.domain.EventPayload
 import com.minimumviablegrind.millstone.domain.ImportRun
 import com.minimumviablegrind.millstone.domain.ImportStatus
 import com.minimumviablegrind.millstone.domain.ImportTrigger
@@ -26,10 +26,10 @@ internal suspend fun importTaskFixture(
         entries.map { it.sourceFilename }.distinct().map { ImportedSource(it, "fixture", 1) }, entries, scripts,
     )
     val correlation = EventCorrelation(importId = run.id)
-    store.beginImport(run, NewEvent.capture(UUID.randomUUID(), EventType.SyncStarted, clock, correlation))
+    store.beginImport(run, NewEvent.capture(UUID.randomUUID(), EventPayload.Sync(run), clock, correlation))
+    val completed = run.copy(status = ImportStatus.Completed, finishedAt = clock.instant, entryCount = entries.size)
     store.replaceSnapshot(
-        run.copy(status = ImportStatus.Completed, finishedAt = clock.instant, entryCount = entries.size),
-        snapshot, emptyList(), NewEvent.capture(UUID.randomUUID(), EventType.SyncCompleted, clock, correlation),
+        completed, snapshot, emptyList(), NewEvent.capture(UUID.randomUUID(), EventPayload.Sync(completed), clock, correlation),
     ) { prior ->
         ImportReconciler().plan(this, prior, snapshot, clock, store.settings().preferences.canRunAutomation,
             store::isScriptEnabled)

@@ -8,6 +8,10 @@ import com.minimumviablegrind.millstone.clock.AndroidMillstoneClock
 import com.minimumviablegrind.millstone.data.MillstoneDatabase
 import com.minimumviablegrind.millstone.data.RoomPersistence
 import com.minimumviablegrind.millstone.domain.MillstoneClock
+import com.minimumviablegrind.millstone.domain.EventPayload
+import com.minimumviablegrind.millstone.domain.NewEvent
+import com.minimumviablegrind.millstone.events.EventDispatcher
+import com.minimumviablegrind.millstone.events.OutboxExporter
 import com.minimumviablegrind.millstone.nativebridge.JniNativeSmokeCheck
 import com.minimumviablegrind.millstone.reminder.AndroidForegroundAlerts
 import com.minimumviablegrind.millstone.reminder.AndroidReminderAlarms
@@ -25,6 +29,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import java.util.UUID
 
 class MillstoneApplication : Application() {
     private val nativeSmokeCheck = JniNativeSmokeCheck(Dispatchers.IO.limitedParallelism(1))
@@ -36,6 +44,33 @@ class MillstoneApplication : Application() {
         TaskEngine(persistence, clock, persistence::taskDefinition, persistence::canScheduleScript)
     }
     private val sharedTree by lazy { AndroidSharedTree(contentResolver, Dispatchers.IO) }
+    private val outbox by lazy {
+        OutboxExporter(
+            processScope, persistence, sharedTree, { persistence.settings().preferences.storageTreeUri },
+            clock, { Log.w("MillstoneExport", "Outbox export deferred ($it)") },
+        )
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        processScope.launch {
+            try {
+                val reading = clock.read()
+                val previous = persistence.observeCommittedSequence().first()
+                outbox.request()
+                launch {
+                    EventDispatcher(persistence).commitsAfter(previous)
+                        .catch { Log.w("MillstoneExport", "Could not observe committed events") }
+                        .collect { outbox.request() }
+                }
+                persistence.append(NewEvent.capture(UUID.randomUUID(), EventPayload.AppStarted, reading))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Log.w("MillstoneEvent", "Could not initialize startup event recording")
+            }
+        }
+    }
     internal val reminderEngine by lazy {
         ReminderEngine(
             persistence, { persistence.snapshot().entries }, clock,
@@ -79,7 +114,7 @@ class MillstoneApplication : Application() {
     }
 
     internal val syncViewModelFactory = viewModelFactory {
-        initializer { SyncViewModel(importCoordinator, persistence, persistence, processScope) }
+        initializer { SyncViewModel(importCoordinator, persistence, persistence, outbox, processScope) }
     }
 
     internal val reminderViewModelFactory = viewModelFactory {

@@ -1,6 +1,7 @@
 package com.minimumviablegrind.millstone.data
 
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
@@ -10,16 +11,20 @@ import androidx.room.Query
 import androidx.room.Upsert
 import com.minimumviablegrind.millstone.domain.AppSettings
 import com.minimumviablegrind.millstone.domain.EventCorrelation
+import com.minimumviablegrind.millstone.domain.EventEnvelope
 import com.minimumviablegrind.millstone.domain.EventType
 import com.minimumviablegrind.millstone.domain.ExportCheckpoint
 import com.minimumviablegrind.millstone.domain.ExportPreferences
 import com.minimumviablegrind.millstone.domain.NewEvent
 import com.minimumviablegrind.millstone.domain.RecordedEvent
 import com.minimumviablegrind.millstone.domain.SettingsPreferences
+import com.minimumviablegrind.millstone.events.EventJson
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 @Entity(tableName = "app_settings")
 internal data class SettingsRow(
@@ -47,6 +52,7 @@ internal data class SettingsRow(
         Index(value = ["eventId"], unique = true),
         Index(value = ["exportDate", "sequence"]),
         Index(value = ["correlation_taskId", "sequence"]),
+        Index(value = ["exportEligible", "exportDate", "sequence"]),
     ],
 )
 internal data class EventRow(
@@ -58,18 +64,19 @@ internal data class EventRow(
     @Embedded(prefix = "correlation_") val correlation: EventCorrelation,
     val payloadJson: String,
     val schemaVersion: Int,
+    @ColumnInfo(defaultValue = "1") val exportEligible: Boolean,
     @PrimaryKey(autoGenerate = true) val sequence: Long = 0,
 ) {
     fun toDomain() = RecordedEvent(
         sequence,
         deviceId,
-        NewEvent(eventId, type, timestamp, exportDate, correlation, payloadJson, schemaVersion),
+        EventEnvelope(eventId, type, timestamp, exportDate, correlation, Json.parseToJsonElement(payloadJson).jsonObject, schemaVersion),
     )
 
     companion object {
-        fun from(event: NewEvent, deviceId: UUID) = EventRow(
+        fun from(event: NewEvent, deviceId: UUID, exportEligible: Boolean) = EventRow(
             event.id, deviceId, event.type, Instant.ofEpochMilli(event.timestamp.toEpochMilli()), event.exportDate,
-            event.correlation, event.payloadJson, event.schemaVersion,
+            event.correlation, EventJson.payload(event).toString(), EventJson.SCHEMA_VERSION, exportEligible,
         )
     }
 }
@@ -100,6 +107,9 @@ internal interface LedgerDao {
     @Query("SELECT * FROM event_ledger WHERE sequence > :sequence ORDER BY sequence LIMIT :limit")
     suspend fun eventsAfter(sequence: Long, limit: Int): List<EventRow>
 
+    @Query("SELECT COALESCE(MAX(sequence), 0) FROM event_ledger")
+    fun observeCommittedSequence(): Flow<Long>
+
     @Query("SELECT * FROM event_ledger ORDER BY sequence DESC LIMIT :limit")
     suspend fun recentEvents(limit: Int): List<EventRow>
 
@@ -110,19 +120,33 @@ internal interface LedgerDao {
     """)
     suspend fun eventsForDateAfter(date: LocalDate, sequence: Long, limit: Int): List<EventRow>
 
+    @Query("""
+        SELECT * FROM event_ledger
+        WHERE exportEligible = 1 AND exportDate = :date AND sequence > :sequence
+        ORDER BY sequence LIMIT :limit
+    """)
+    suspend fun exportBatch(date: LocalDate, sequence: Long, limit: Int): List<EventRow>
+
     @Query("SELECT EXISTS(SELECT 1 FROM event_ledger WHERE sequence = :sequence AND exportDate = :date)")
     suspend fun hasEvent(date: LocalDate, sequence: Long): Boolean
 
     @Query("""
         SELECT DISTINCT event_ledger.exportDate FROM event_ledger
         LEFT JOIN export_checkpoints ON export_checkpoints.date = event_ledger.exportDate
-        WHERE event_ledger.sequence > COALESCE(export_checkpoints.scannedThroughSequence, 0)
+        WHERE event_ledger.exportEligible = 1
+          AND event_ledger.sequence > COALESCE(export_checkpoints.scannedThroughSequence, 0)
         ORDER BY event_ledger.exportDate
     """)
     suspend fun pendingExportDates(): List<LocalDate>
 
     @Query("SELECT * FROM export_checkpoints WHERE date = :date")
     suspend fun exportCheckpoint(date: LocalDate): ExportCheckpointRow?
+
+    @Query("""
+        SELECT * FROM export_checkpoints WHERE lastFailure IS NULL AND scannedThroughSequence > 0
+        ORDER BY updatedAt DESC LIMIT 1
+    """)
+    suspend fun latestSuccessfulExport(): ExportCheckpointRow?
 
     @Upsert
     suspend fun upsertCheckpoint(row: ExportCheckpointRow)

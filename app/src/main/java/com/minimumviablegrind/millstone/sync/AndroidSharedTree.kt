@@ -6,16 +6,24 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.system.ErrnoException
 import androidx.core.net.toUri
+import com.minimumviablegrind.millstone.events.DailyOutbox
+import com.minimumviablegrind.millstone.events.OutboxFiles
+import com.minimumviablegrind.millstone.events.appendJsonl
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 internal class AndroidSharedTree(
     private val resolver: ContentResolver,
     private val dispatcher: CoroutineDispatcher,
-) : SharedTree {
+) : SharedTree, OutboxFiles {
+    private val directoryCreation = Mutex()
+
     override suspend fun retain(treeUri: String) = access {
         val uri = parseTree(treeUri)
         resolver.takePersistableUriPermission(uri, ACCESS_FLAGS)
@@ -47,11 +55,57 @@ internal class AndroidSharedTree(
         query(children, uri)
     }
 
-    override suspend fun createDirectory(parent: SharedDocument, name: String): SharedDocument = access(name) {
-        val uri = DocumentsContract.createDocument(resolver, parent.uri.toUri(), Document.MIME_TYPE_DIR, name)
-            ?: throw StorageProblem("create_directory_failed", "The provider could not create the required folder", name)
-        query(uri, parent.uri.toUri()).singleOrNull()?.takeIf { it.directory && it.name == name }
-            ?: throw StorageProblem("create_directory_failed", "The provider did not return the required folder", name)
+    override suspend fun createDirectory(parent: SharedDocument, name: String): SharedDocument = directoryCreation.withLock {
+        children(parent).named(name)?.let { existing ->
+            if (existing.directory) return@withLock existing
+            throw StorageProblem("expected_directory", "Expected a directory in the selected folder", name)
+        }
+        access(name) {
+            val uri = DocumentsContract.createDocument(resolver, parent.uri.toUri(), Document.MIME_TYPE_DIR, name)
+                ?: throw StorageProblem("create_directory_failed", "The provider could not create the required folder", name)
+            query(uri, parent.uri.toUri()).singleOrNull()?.takeIf { it.directory && it.name == name }
+                ?: throw StorageProblem("create_directory_failed", "The provider did not return the required folder", name)
+        }
+    }
+
+    override suspend fun open(treeUri: String): DailyOutbox {
+        val root = root(treeUri)
+        val directory = children(root).named("outbox") ?: createDirectory(root, "outbox")
+        if (!directory.directory) throw StorageProblem("outbox_not_directory", "Outbox must be a folder")
+        return DailyOutbox { date, lines ->
+            val name = "$date.jsonl"
+            val document = outboxLog(directory, name) ?: createOutboxLog(directory, name)
+            if (document.directory) throw StorageProblem("outbox_not_file", "A dated log must be a file", name)
+            access(name) {
+                try {
+                    val descriptor = resolver.openFileDescriptor(document.uri.toUri(), "rw")
+                        ?: throw StorageProblem("outbox_open_failed", "The provider could not open the daily log", name)
+                    descriptor.use {
+                        val file = AndroidOutboxFile(it.fileDescriptor)
+                        if (document.size != null && file.size() != document.size) {
+                            throw StorageProblem("outbox_changed", "The daily log changed before it could be opened", name)
+                        }
+                        file.appendJsonl(lines)
+                    }
+                } catch (_: ErrnoException) {
+                    throw StorageProblem("outbox_io", "The provider could not seek, write or sync the daily log", name)
+                }
+            }
+        }
+    }
+
+    private suspend fun outboxLog(parent: SharedDocument, name: String): SharedDocument? = access(name) {
+        val uri = parent.uri.toUri()
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(uri, DocumentsContract.getDocumentId(uri))
+        query(children, uri, name).named(name)
+    }
+
+    private suspend fun createOutboxLog(parent: SharedDocument, name: String): SharedDocument = access(name) {
+        val directory = parent.uri.toUri()
+        val uri = DocumentsContract.createDocument(resolver, directory, "application/octet-stream", name)
+            ?: throw StorageProblem("outbox_create_failed", "The provider could not create the daily log", name)
+        query(uri, directory).singleOrNull()?.takeIf { !it.directory && it.name == name }
+            ?: throw StorageProblem("outbox_create_failed", "The provider did not return the exact daily log name", name)
     }
 
     override suspend fun read(document: SharedDocument, maxBytes: Int): ByteArray = access(document.name) {
@@ -72,7 +126,7 @@ internal class AndroidSharedTree(
         }
     }
 
-    private fun query(uri: Uri, tree: Uri): List<SharedDocument> {
+    private fun query(uri: Uri, tree: Uri, nameFilter: String? = null): List<SharedDocument> {
         val result = resolver.query(uri, COLUMNS, null, null, null)
             ?: throw StorageProblem("listing_failed", "The provider did not return a listing")
         return result.use { cursor ->
@@ -86,6 +140,7 @@ internal class AndroidSharedTree(
                     val id = cursor.getString(0)
                     val name = cursor.getString(1)
                     val mimeType = cursor.getString(2)
+                    if (nameFilter != null && name != nameFilter) continue
                     if (id.isNullOrBlank() || name.isNullOrBlank() || mimeType.isNullOrBlank()) {
                         throw StorageProblem("listing_failed", "The provider omitted document metadata")
                     }

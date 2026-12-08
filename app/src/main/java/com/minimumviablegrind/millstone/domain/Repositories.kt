@@ -82,9 +82,15 @@ internal interface RuntimeRepository : RuntimeReader {
 internal interface EventRepository {
     suspend fun append(event: NewEvent): RecordedEvent
     suspend fun eventsAfter(sequence: Long, limit: Int, date: LocalDate? = null): List<RecordedEvent>
+    fun observeCommittedSequence(): Flow<Long>
+}
+
+internal interface ExportLedger {
     suspend fun pendingExportDates(): List<LocalDate>
+    suspend fun exportBatch(date: LocalDate, after: Long, limit: Int): List<RecordedEvent>
     suspend fun exportCheckpoint(date: LocalDate): ExportCheckpoint?
     suspend fun saveExportCheckpoint(checkpoint: ExportCheckpoint)
+    suspend fun latestSuccessfulExport(): ExportCheckpoint?
 }
 
 internal interface ScriptStorageRepository {

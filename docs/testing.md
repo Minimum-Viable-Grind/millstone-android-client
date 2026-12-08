@@ -125,3 +125,23 @@ Verified on December 8, 2026 with a physical Pixel 8 running Android 17, API 37,
 The APKs are `app/build/outputs/apk/debug/app-debug.apk` and `app/build/outputs/apk/release/app-release-unsigned.apk`. The debug signature and 16 KiB ZIP alignment checks passed. Release manifest inspection confirmed the debug import receiver and `USE_EXACT_ALARM` permission were absent. Room's schema export remains version 1.
 
 Reboot recovery used a changed boot-count reading and a reopened database. A physical reboot and force-stop/relaunch while a task is running remain manual checks. See the [time policy](task-tracking.md#time).
+
+## Stage 07 results
+
+Verified on December 8, 2026 with a physical Pixel 8 running Android 17, API 37, with 4 KiB pages.
+
+```sh
+./gradlew --offline --no-daemon --max-workers=1 --console=plain \
+  assembleDebug testDebugUnitTest lintDebug assembleRelease connectedDebugAndroidTest
+```
+
+| Check | Observed result |
+| --- | --- |
+| Build and lint | Debug and unsigned release APKs built. Lint reported zero errors and twelve dependency-version warnings. |
+| JVM | All 43 tests passed. Outbox tests covered UTF-8 and escaping, Pacific midnight rollover, ledger order after a wall-clock jump, repeated pulls, long torn tails, write-before-checkpoint retry, missing and revoked storage, and archived dates. |
+| Room and Android descriptor | All 28 Pixel tests passed. Tests verified the version 1 to version 2 migration, retention of local history and checkpoints, capture-time category settings, coalesced post-commit dispatch, process startup events, and seek/truncate/sync on a real Android file descriptor. |
+| Local SAF and ADB | A temporary debug installation selected a synthetic shared root through the system picker. Three `adb pull` copies of the same daily file verified startup backlog export, preservation of all complete lines after an injected torn tail, UUID stability, and the UTF-8 task title after Start in Agenda. The temporary app and device files were removed. |
+
+The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The unsigned release APK is `app/build/outputs/apk/release/app-release-unsigned.apk`. The debug signature and 16 KiB ZIP alignment passed. Release manifest inspection confirmed exclusion of the debug import receiver and the restricted exact-alarm permission.
+
+Provider testing used the local Android Files provider. The revocation and recovery test used a fake grant to simulate an unavailable provider. See [provider requirements and desktop deduplication](sync-protocol.md#outbox-pull).

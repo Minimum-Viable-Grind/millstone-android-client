@@ -65,6 +65,27 @@
     <string name="task_archived">Archived task</string>
     <string name="task_read_only">Read-only schedule</string>
     <string name="task_elapsed">Elapsed %1$s</string>
+    <string name="export_title">Outbox export</string>
+    <string name="export_new_events">Export new events</string>
+    <string name="export_task">Tasks</string>
+    <string name="export_reminder">Reminders</string>
+    <string name="export_script">Scripts</string>
+    <string name="export_sync">Imports</string>
+    <string name="export_app">App startup</string>
+    <string name="export_device">Device changes</string>
+    <string name="export_settings_failed">Could not save or load export settings.</string>
+    <string name="export_checking">Checking export progress…</string>
+    <string name="export_current">Export is up to date.</string>
+    <string name="export_writing">Writing daily logs…</string>
+    <string name="export_folder_required">Choose a folder in Settings to export events.</string>
+    <string name="export_blocked">Export is waiting for writable storage.</string>
+    <string name="export_retry">Retry export</string>
+    <string name="export_last_success">Last export %1$s</string>
+    <string name="export_problem_code">Export issue %1$s</string>
+    <plurals name="export_pending">
+        <item quantity="one">%d day pending export</item>
+        <item quantity="other">%d days pending export</item>
+    </plurals>
     <string name="task_estimated">Includes estimated time</string>
     <string name="task_show_description">Show description</string>
     <string name="task_hide_description">Hide description</string>

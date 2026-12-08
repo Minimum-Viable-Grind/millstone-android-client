@@ -22,7 +22,7 @@ Espresso Core 3.7.0 explicitly overrides the older version pulled in by Compose 
 
 Keep Room exports under `app/schemas/` and include them with schema migrations and instrumentation tests. See the [database schema](database-schema.md#ownership-and-versioning).
 
-Constrain the shared serialization core to 1.8.1, the version required by the Room 2.8.4 schema reader. Instrumentation can load the app's SavedState runtime, so align the app dependency and the schema reader.
+Constrain the shared serialization core to 1.8.1, the version required by the Room 2.8.4 schema reader. Pin the Stage 07 JSON library to the same version. Instrumentation can load the app's SavedState runtime, so align the app dependency and the schema reader.
 
 ## Kotlin and native conventions
 

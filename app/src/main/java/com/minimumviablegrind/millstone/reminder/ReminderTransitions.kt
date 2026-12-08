@@ -4,6 +4,7 @@ import com.minimumviablegrind.millstone.domain.AlarmKind
 import com.minimumviablegrind.millstone.domain.ClockReading
 import com.minimumviablegrind.millstone.domain.DesiredAlarm
 import com.minimumviablegrind.millstone.domain.EventCorrelation
+import com.minimumviablegrind.millstone.domain.EventPayload
 import com.minimumviablegrind.millstone.domain.EventType
 import com.minimumviablegrind.millstone.domain.NewEvent
 import com.minimumviablegrind.millstone.domain.OccurrenceStatus
@@ -127,17 +128,11 @@ internal class ReminderTransitions(private val newId: () -> UUID) {
         clock: ClockReading,
         snoozedUntil: Instant? = null,
     ): NewEvent {
-        val original = reminder.originalDueAt
-        val due = reminder.dueAt
-        val attempt = reminder.attempt
-        val recordedAt = clock.instant
-        val nextDelivery = if (snoozedUntil == null) "" else ""","snoozed_until":"$snoozedUntil""""
-        val payload = """{"original_scheduled_at":"$original","effective_due_at":"$due","recorded_at":"$recordedAt","attempt":$attempt$nextDelivery}"""
         val task = reminder.occurrenceId?.let { reader.occurrence(it)?.taskId }
         return NewEvent.capture(
-            newId(), type, clock,
+            newId(), EventPayload.Reminder(type, reminder.originalDueAt, reminder.dueAt, reminder.attempt, snoozedUntil),
+            clock,
             EventCorrelation(taskId = task, occurrenceId = reminder.occurrenceId, reminderId = reminder.id),
-            payload,
         )
     }
 

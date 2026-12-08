@@ -3,6 +3,7 @@ package com.minimumviablegrind.millstone.domain
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import kotlinx.serialization.json.JsonObject
 
 internal enum class EventCategory { Task, Reminder, Script, Sync, App, Device }
 
@@ -48,29 +49,47 @@ internal data class EventCorrelation(
 
 internal data class NewEvent(
     val id: UUID,
-    val type: EventType,
     val timestamp: Instant,
     val exportDate: LocalDate,
-    val correlation: EventCorrelation = EventCorrelation(),
-    val payloadJson: String = "{}",
-    val schemaVersion: Int = 1,
+    val correlation: EventCorrelation,
+    val payload: EventPayload,
 ) {
+    val type: EventType get() = payload.type
+
     init {
-        require(schemaVersion > 0)
+        when (type.category) {
+            EventCategory.Task -> {
+                require(correlation.taskId != null && correlation.occurrenceId != null)
+                require(type == EventType.TaskCompleted || correlation.sessionId != null)
+            }
+            EventCategory.Reminder -> require(correlation.reminderId != null)
+            EventCategory.Sync -> require(correlation.importId != null)
+            EventCategory.Script -> require(correlation.invocationId != null && !correlation.scriptFilename.isNullOrBlank())
+            EventCategory.App, EventCategory.Device -> Unit
+        }
     }
 
     companion object {
         fun capture(
             id: UUID,
-            type: EventType,
+            payload: EventPayload,
             clock: ClockReading,
             correlation: EventCorrelation = EventCorrelation(),
-            payloadJson: String = "{}",
-        ): NewEvent = NewEvent(id, type, clock.instant, clock.localDate, correlation, payloadJson)
+        ): NewEvent = NewEvent(id, clock.instant, clock.localDate, correlation, payload)
     }
 }
 
-internal data class RecordedEvent(val sequence: Long, val deviceId: UUID, val event: NewEvent)
+internal data class EventEnvelope(
+    val id: UUID,
+    val type: EventType,
+    val timestamp: Instant,
+    val exportDate: LocalDate,
+    val correlation: EventCorrelation,
+    val data: JsonObject,
+    val schemaVersion: Int,
+)
+
+internal data class RecordedEvent(val sequence: Long, val deviceId: UUID, val event: EventEnvelope)
 
 internal data class ExportCheckpoint(
     val date: LocalDate,
@@ -98,6 +117,15 @@ internal data class ExportPreferences(
         EventCategory.Sync -> sync
         EventCategory.App -> app
         EventCategory.Device -> device
+    }
+
+    fun withEnabled(category: EventCategory, enabled: Boolean): ExportPreferences = when (category) {
+        EventCategory.Task -> copy(task = enabled)
+        EventCategory.Reminder -> copy(reminder = enabled)
+        EventCategory.Script -> copy(script = enabled)
+        EventCategory.Sync -> copy(sync = enabled)
+        EventCategory.App -> copy(app = enabled)
+        EventCategory.Device -> copy(device = enabled)
     }
 }
 

@@ -6,6 +6,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.minimumviablegrind.millstone.R
+import com.minimumviablegrind.millstone.MillstoneApplication
+import com.minimumviablegrind.millstone.domain.EventType
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,5 +27,9 @@ class LauncherSmokeTest {
             composeRule.onAllNodesWithText(nativeReady).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText(nativeReady).assertIsDisplayed()
+        val app = composeRule.activity.application as MillstoneApplication
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runBlocking { app.persistence.eventsAfter(0, 100).count { it.event.type == EventType.AppStarted } == 1 }
+        }
     }
 }

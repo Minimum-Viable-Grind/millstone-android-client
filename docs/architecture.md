@@ -34,6 +34,10 @@ The launcher delegates selection to the system picker and renders Room import st
 
 `task.TaskEngine` reads and applies transitions inside the runtime repository transaction. It uses the reminder action planner for Start and import reconciliation's scheduling rules for Complete. Room invalidations drive lifecycle-aware Agenda, Active task and History queries. Session durations are derived from persisted intervals and clock readings. The ViewModel requests alarm reconciliation after commit. See [task state and time policy](task-tracking.md).
 
+## Stage 07 events and outbox
+
+`domain.EventPayload` defines the producer contract. `events.EventJson` converts typed drafts and persisted envelopes to the wire format. The Room ledger stamps export eligibility in the state transaction. `EventDispatcher` follows committed sequence changes and reads missed batches from Room. One process-scoped `OutboxExporter` coalesces requests and serializes SAF writes through `AndroidSharedTree`. Each write precedes its durable checkpoint. Synchronization shows progress and Settings controls eligibility for new events. See the [event schema](event-schema.md) and [desktop pull workflow](sync-protocol.md#outbox-pull).
+
 ## Later stage boundaries
 
-The [master specification](millstone-android-master-prompt.md) governs interfaces and behavior. Compose screens will call domain use cases through their ViewModels. The dispatcher will consume committed records. SAF, alarms, and device observation will live behind platform adapters. Embedded Lua will run on its own thread-confined serial execution context through a narrow JNI bridge. The smoke adapter is stateless and its serial IO lane does not provide thread affinity.
+The [master specification](millstone-android-master-prompt.md) governs interfaces and behavior. Automation will consume committed records through the dispatcher. Device observation will live behind platform adapters. Embedded Lua will run on its own thread-confined serial execution context through a narrow JNI bridge. The smoke adapter is stateless and its serial IO lane does not provide thread affinity.
