@@ -60,6 +60,12 @@ internal data class ImportedEntry(
     val enabled: Boolean = true,
     val rawProperties: Map<String, String> = emptyMap(),
 ) {
+    val requestsReminder: Boolean
+        get() = taskId != null && enabled && todo != TodoState.Done && schedule != null && reminderEnabled
+
+    val requestsScript: Boolean
+        get() = taskId != null && enabled && todo != TodoState.Done && scriptFilename != null
+
     init {
         require(line > 0 && level > 0)
         require(parentLine == null || parentLine in 1 until line)

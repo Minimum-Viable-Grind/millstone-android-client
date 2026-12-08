@@ -4,4 +4,22 @@
     <string name="native_check_running">Checking native library…</string>
     <string name="native_check_ready">Native library ready</string>
     <string name="native_check_unavailable">Native library unavailable</string>
+    <string name="sync_title">Synchronization</string>
+    <string name="settings_title">Settings</string>
+    <string name="storage_title">Shared Millstone folder</string>
+    <string name="storage_choose">Choose folder</string>
+    <string name="storage_checking">Checking folder access…</string>
+    <string name="storage_unavailable">Folder access unavailable</string>
+    <string name="storage_ready">Folder access granted</string>
+    <string name="storage_saving">Setting up the folder…</string>
+    <string name="storage_not_selected">Choose the shared Millstone folder in Settings.</string>
+    <string name="sync_latest">Last import</string>
+    <string name="sync_empty">No imports yet</string>
+    <string name="sync_unavailable">Could not load import status</string>
+    <string name="sync_running">Import in progress</string>
+    <string name="sync_completed">Import completed</string>
+    <string name="sync_partial">Import completed with errors</string>
+    <string name="sync_failed">Import failed</string>
+    <string name="sync_counts">Org files: %1$d · Headings: %2$d · Scripts: %3$d · Errors: %4$d</string>
+    <string name="sync_diagnostic">%1$s — %2$s</string>
 </resources>

@@ -16,6 +16,16 @@ The launcher begins in `Checking`, moves to `Ready` when the returned version ma
 
 The persistence layer keeps snapshot definitions apart from local task state and uses an append-only event ledger. Both runtime and import mutations can write state and events in one transaction. Callers receive durable records after commit. See [database ownership, constraints and migration policy](database-schema.md).
 
+## Stage 03 Org and recurrence
+
+`org.OrgParser` takes bounded source bytes and returns domain definitions with diagnostics or a snapshot rejection. `org.RecurrenceCalculator` computes the next local timestamp and resolved instant from explicit inputs. Both are independent of Android, Room, the system clock and file access. See the [supported Org format](org-format.md).
+
+## Stage 04 synchronization
+
+`sync.AndroidSharedTree` adapts SAF grants and document URIs for `SnapshotReader`. `ImportCoordinator` serializes root changes, cold-start imports and debug requests. It stages files outside the database transaction. `ImportReconciler` plans occurrence, reminder, desired alarm and subscription changes from the previous snapshot and durable runtime state inside the commit.
+
+The launcher delegates selection to the system picker and renders Room import status through `SyncViewModel`. The debug source set owns the protected ADB receiver. See the [synchronization guide](sync-protocol.md).
+
 ## Later stage boundaries
 
 The [master specification](millstone-android-master-prompt.md) governs interfaces and behavior. Compose screens will call domain use cases through their ViewModels. The dispatcher will consume committed records. SAF, alarms, and device observation will live behind platform adapters. Embedded Lua will run on its own thread-confined serial execution context through a narrow JNI bridge. The smoke adapter is stateless and its serial IO lane does not provide thread affinity.

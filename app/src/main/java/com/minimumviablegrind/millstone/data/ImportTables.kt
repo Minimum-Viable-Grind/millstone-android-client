@@ -14,6 +14,7 @@ import com.minimumviablegrind.millstone.domain.ImportedEntry
 import com.minimumviablegrind.millstone.domain.ImportedScript
 import com.minimumviablegrind.millstone.domain.ImportedSource
 import java.util.UUID
+import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "imported_sources", primaryKeys = ["filename"])
 internal data class ImportedSourceRow(@Embedded val value: ImportedSource)
@@ -87,8 +88,14 @@ internal interface ImportDao {
     @Query("SELECT * FROM import_runs WHERE id = :id")
     suspend fun run(id: UUID): ImportRunRow?
 
-    @Query("SELECT * FROM import_runs ORDER BY startedAt DESC, id DESC LIMIT 1")
+    @Query("SELECT * FROM import_runs ORDER BY rowid DESC LIMIT 1")
     suspend fun latestRun(): ImportRunRow?
+
+    @Query("SELECT * FROM import_runs ORDER BY rowid DESC LIMIT 1")
+    fun observeLatestRun(): Flow<ImportRunRow?>
+
+    @Query("SELECT * FROM import_runs WHERE status = 'Running' ORDER BY rowid")
+    suspend fun runningRuns(): List<ImportRunRow>
 
     @Insert
     suspend fun insertDiagnostics(rows: List<ImportDiagnosticRow>)

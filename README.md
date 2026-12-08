@@ -1,6 +1,6 @@
 # Millstone Android
 
-Millstone is an Android client for task reminders, time tracking and local automation. The current build opens a Compose launcher and displays the result of a C99/JNI smoke check. Stage 02 adds the [Room persistence layer](docs/database-schema.md).
+Millstone is an Android client for task reminders, time tracking and local automation. The current build imports Org snapshots from a shared folder and displays import status in Compose. See the [Room schema](docs/database-schema.md) and [Org format](docs/org-format.md).
 
 ## Build and run
 
@@ -20,6 +20,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n com.minimumviablegrind.millstone/.ui.MainActivity
 ```
 
-The launcher should show **Native library ready**. If it shows **Native library unavailable**, inspect `adb logcat -d -s MillstoneNative`. Use `adb -s SERIAL` when multiple devices are connected.
+The launcher shows **Native library ready** after its JNI smoke check. If it shows **Native library unavailable**, inspect `adb logcat -d -s MillstoneNative`. Use `adb -s SERIAL` when multiple devices are connected.
 
-The current launcher needs no first-run storage grant or Android runtime permissions. The directory picker and ADB import workflow belong to Stage 04. See the [roadmap](docs/roadmap.md), [architecture](docs/architecture.md) and [test instructions](docs/testing.md).
+For first-run setup, push the [sample Org file](examples/inbox/tasks.org) and select the shared Millstone folder in **Settings**. The [synchronization guide](docs/sync-protocol.md) covers the folder layout, ADB request and Logcat result. See the [roadmap](docs/roadmap.md), [architecture](docs/architecture.md) and [test instructions](docs/testing.md).

@@ -63,3 +63,30 @@ Verified on 2026-12-07 with the pinned tools and the physical Pixel 8 on Android
 The first device run after the tests compiled passed seven tests and failed the exported-schema test with a serialization `AbstractMethodError`. Aligning the app's serialization core with Room's schema reader at 1.8.1 resolved the failure. No prior database version exists for an upgrade-path test. See the [migration policy](database-schema.md#ownership-and-versioning).
 
 The artifacts and report paths are the same as in Stage 01. The test APK includes the version 1 schema asset. Runtime checks on x86_64 and a 16 KiB device remain pending.
+
+## Stage 03 results
+
+Verified on 2026-12-07 with the pinned toolchain.
+
+| Command or check | Observed result |
+| --- | --- |
+| `./gradlew --offline --no-daemon --console=plain assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest` | Exit 0. All 24 JVM tests passed, including 18 Org and recurrence tests. Lint reported zero errors and twelve newer-version warnings. The debug and instrumentation APKs built. |
+| `TZ=UTC emacs -Q --batch --eval …` | Emacs 30.1 with Org 9.7.11 reproduced all eight Emacs outputs in the [reference fixture](../app/src/test/resources/org/repeater-reference.tsv), using fixed completion dates and times with `org-todo "DONE"`. Millstone's intentional calendar differences are documented in [Org format](org-format.md#recurrence-and-local-time). |
+| `apksigner verify app/build/outputs/apk/debug/app-debug.apk` and `zipalign -c -P 16 -v 4 app/build/outputs/apk/debug/app-debug.apk` | Debug signature and both ABI ZIP alignment checks passed. |
+| `./gradlew --offline --no-daemon --console=plain connectedDebugAndroidTest` | Exit 0 on the USB Pixel 8 after ADB access was restored. All eight tests passed on Android 17 (API 37, arm64-v8a, 4 KiB pages), including seven Room tests and the launcher/JNI smoke test. The [HTML report](../app/build/reports/androidTests/connected/debug/index.html) is generated locally. |
+
+The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The instrumentation APK is `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`.
+
+## Stage 04 results
+
+Verified on 2026-12-07 with the pinned toolchain and a physical Pixel 8 running Android 17, API 37, with 4 KiB pages.
+
+| Command or check | Observed result |
+| --- | --- |
+| `./gradlew --offline --no-daemon --console=plain assembleDebug testDebugUnitTest lintDebug assembleRelease connectedDebugAndroidTest` | Exit 0. Debug and unsigned release built. 29 JVM tests and 14 device tests passed. Lint reported zero errors and twelve newer-version warnings. |
+| System SAF picker and `adb shell am start -W -n com.minimumviablegrind.millstone/.ui.MainActivity` | Selected a temporary local root. The app created required folders and imported one Org file with three headings. A later cold launcher start reused the persisted grant and imported the same data. |
+| `adb shell am broadcast` and `adb logcat -d -v raw -s MillstoneImport:I` | Verified completion for a matching caller UUID, including a request after force-stop. Missing setup and invalid UTF-8 produced correlated failures. An accessible empty inbox imported zero headings and preserved a test outbox file byte-for-byte. |
+| `adb shell dumpsys package com.android.shell` and separate app sender | The Pixel shell held `android.permission.DUMP`. A temporary, separately installed app with a visible target receiver, its own UID and no DUMP grant sent the explicit broadcast and received no matching import result. Both temporary app installs and the test files were cleaned up. |
+| `aapt2 dump xmltree <apk> --file AndroidManifest.xml` and `dexdump -l plain <release-apk>` | Debug manifest declares the receiver with DUMP protection. Release manifest and DEX exclude the import receiver. The signed debug APK passed `apksigner verify` and the 16 KiB ZIP alignment check for both ABIs. |
+
+The [synchronization guide](sync-protocol.md) lists the first-run and ADB commands. The debug APK is `app/build/outputs/apk/debug/app-debug.apk`.

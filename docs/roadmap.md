@@ -1,6 +1,6 @@
 # Millstone Android roadmap
 
-Bootstrap and Stages 01–02 are complete. Stage 03 awaits an explicit request. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
+Bootstrap and Stages 01–04 are complete. Stage 05 awaits an explicit request. The [master prompt](millstone-android-master-prompt.md) defines product behavior and the [stage prompts](millstone-android-stage-prompts.md) define the gates.
 
 ## Bootstrap findings
 
@@ -52,14 +52,14 @@ ViewModels call use cases. Repositories commit state and durable events before p
 
 ## Implementation stages
 
-Stages 01–02 are complete. Stages 03–10 are pending. Apply the acceptance checks in the stage prompts and record results before moving on.
+Stages 01–04 are complete. Stages 05–10 are pending. Apply the acceptance checks in the stage prompts and record results before moving on.
 
 | Stage | Deliverable and evidence |
 | --- | --- |
 | 01 Project scaffolding | Complete. Wrapper, Kotlin DSL app, Compose launcher, C99/JNI check and developer docs. Debug and unsigned release built, JVM and lint tasks passed, both ABIs passed packaging checks, and the launcher and JNI smoke test passed on Pixel 8. |
 | 02 Persistence and domain | Complete. Room schema v1, domain and clock contracts, typed settings and atomic state/event writes. The Pixel verified rollback, uniqueness, durable preferences and history retention after snapshot replacement. See [schema](database-schema.md) and [results](testing.md#stage-02-results). |
-| 03 Org and recurrence | Pure parser and recurrence fixtures covering all supported repeaters, malformed input, duplicate IDs and calendar/time edge cases. Check against upstream Org and add `docs/org-format.md`. |
-| 04 Import and reconciliation | SAF setup, cold-start and protected debug ADB import, atomic snapshot replacement and diagnostic UI. Verify failure preservation, unchanged reimports, unauthorized sender rejection and release manifest exclusion. Start `docs/sync-protocol.md` and add synthetic Org examples. |
+| 03 Org and recurrence | Complete. Pure Kotlin parser and calculator with validation, snapshot diagnostics and bounded catch-up. The JVM fixtures and Emacs reference comparison passed. See [Org format](org-format.md) and [test results](testing.md#stage-03-results). |
+| 04 Import and reconciliation | Complete. SAF setup, cold-start and protected ADB import, atomic snapshot replacement and local reconciliation, diagnostics and a sample Org file. Verified on Pixel with release exclusion checked. See [synchronization](sync-protocol.md) and [test results](testing.md#stage-04-results). |
 | 05 Reminders | Durable queue and alarm reconciliation, notifications, full-screen presentation, delivery and action semantics. Verify permission fallback, queued and overdue handling, and lock-screen/audio behavior. |
 | 06 Task execution | Persist sessions, intervals and local completion. Test atomic task switching, elapsed-time recovery, archived definitions and exactly-once recurrence advancement. |
 | 07 Events and outbox | Typed dispatch and serialized JSONL export with durable checkpoints and UUID deduplication. Verify retry, partial writes, date rollover and category settings. Add `docs/event-schema.md`, a synthetic JSONL example and pull instructions. |

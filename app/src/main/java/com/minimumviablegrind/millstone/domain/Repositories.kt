@@ -13,6 +13,8 @@ internal interface SettingsRepository {
 internal interface ImportRepository {
     suspend fun snapshot(): ImportedSnapshot
     suspend fun latestImport(): ImportRun?
+    fun observeLatestImport(): Flow<ImportRun?>
+    suspend fun runningImports(): List<ImportRun>
     suspend fun importRun(id: UUID): ImportRun?
     suspend fun diagnostics(id: UUID): List<ImportDiagnostic>
     suspend fun beginImport(run: ImportRun, event: NewEvent): RecordedEvent
@@ -63,6 +65,7 @@ internal data class SubscriptionReplacement(
 internal data class RuntimeUpdate(
     val occurrences: RowEdits<Occurrence> = RowEdits(),
     val cursors: List<RecurrenceCursor> = emptyList(),
+    val clearCursors: Set<UUID> = emptySet(),
     val reminders: RowEdits<ReminderInstance> = RowEdits(),
     val alarms: List<DesiredAlarm> = emptyList(),
     val sessions: RowEdits<TaskSession> = RowEdits(),

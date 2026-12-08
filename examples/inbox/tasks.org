@@ -1,0 +1,19 @@
+* Millstone sample
+** TODO Review the plan
+SCHEDULED: <2026-12-09 Wed 09:00 ++1d>
+:PROPERTIES:
+:ID: 9ad24e8b-dbe0-44b4-bb85-85847f634d41
+:MILLSTONE_REMINDER: true
+:MILLSTONE_PRIORITY: normal
+:MILLSTONE_SNOOZE: 5m,15m
+:MILLSTONE_DURATION: 20m
+:END:
+Open the project notes and review the next milestone.
+
+** TODO Check the weekly schedule
+SCHEDULED: <2026-12-10 16:00 Thu>
+:PROPERTIES:
+:ID: 41fac95f-bce8-426a-8da6-068d51e44b20
+:MILLSTONE_REMINDER: false
+:END:
+This item appears in the imported agenda data.

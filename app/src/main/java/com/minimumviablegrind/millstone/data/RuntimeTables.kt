@@ -143,6 +143,9 @@ internal interface RuntimeDao {
     @Query("SELECT * FROM recurrence_cursors WHERE taskId = :taskId")
     suspend fun recurrence(taskId: UUID): RecurrenceCursorRow?
 
+    @Query("DELETE FROM recurrence_cursors WHERE taskId IN (:taskIds)")
+    suspend fun deleteCursors(taskIds: Set<UUID>)
+
     @Insert
     suspend fun insertReminders(rows: List<ReminderRow>)
 

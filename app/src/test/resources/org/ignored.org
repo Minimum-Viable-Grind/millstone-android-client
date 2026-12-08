@@ -1,0 +1,34 @@
+* Visible
+Keep this.
+# Ignore this.
+#+MACRO: ignored {{{example}}}
+:LOGBOOK:
+- Note that should stay outside the description.
+SCHEDULED: <2026-12-08 08:00>
+:END:
+#+begin_src text
+#+begin_not_a_real_block
+* TODO Hidden in source
+SCHEDULED: <2026-12-08 08:00>
+#+end_src
+#+BEGIN_EXAMPLE
+* TODO Hidden in example
+#+END_EXAMPLE
+#+BEGIN_QUOTE
+#+BEGIN_EXAMPLE
+#+END_QUOTE
+* TODO Hidden in nested example
+#+END_EXAMPLE
+* TODO Hidden in quote
+#+END_QUOTE
+#+BEGIN: dynamic
+* TODO Hidden in dynamic block
+#+END:
+  Keep this too.
+* COMMENT Ignored outline
+** TODO Hidden descendant
+* TODO COMMENT Also ignored
+** TODO Hidden descendant
+* TODO [#A] COMMENT Ignored despite priority cookie
+** TODO Hidden descendant
+* TODO Visible after comments

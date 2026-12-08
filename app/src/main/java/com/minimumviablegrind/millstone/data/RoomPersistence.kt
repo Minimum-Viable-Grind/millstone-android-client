@@ -68,6 +68,8 @@ internal class RoomPersistence(
     )
 
     override suspend fun latestImport() = imports.latestRun()?.value
+    override fun observeLatestImport() = imports.observeLatestRun().map { it?.value }
+    override suspend fun runningImports() = imports.runningRuns().map(ImportRunRow::value)
     override suspend fun importRun(id: UUID) = imports.run(id)?.value
     override suspend fun diagnostics(id: UUID) = imports.diagnostics(id).map(ImportDiagnosticRow::value)
 
@@ -145,6 +147,7 @@ internal class RoomPersistence(
             }
         }
         applyEdits(changes.occurrences, { OccurrenceRow(it) }, runtime::updateOccurrences, runtime::insertOccurrences)
+        if (changes.clearCursors.isNotEmpty()) runtime.deleteCursors(changes.clearCursors)
         changes.cursors.forEach { cursor ->
             check(runtime.occurrence(cursor.currentOccurrenceId)?.value?.taskId == cursor.taskId)
         }
